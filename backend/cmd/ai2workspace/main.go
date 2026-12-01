@@ -1,6 +1,8 @@
 // Command ai2workspace runs the ai2workspace modular backend.
 package main
 
+//go:generate go run github.com/swaggo/swag/cmd/swag@v1.16.6 init -g main.go --parseInternal --parseDependencyLevel 3 -o ../../api --outputTypes go,json --quiet
+
 import (
 	"context"
 	"errors"

@@ -1,7 +1,7 @@
 .PHONY: generate check build run init-db
 
 generate:
-	go run github.com/swaggo/swag/cmd/swag@v1.16.6 init -d cmd/ai2workspace -g main.go --parseInternal --parseDependencyLevel 3 -o api --outputTypes go,json --quiet
+	go generate ./cmd/ai2workspace
 
 check: generate
 	test -z "$$(gofmt -l cmd internal tests)"

@@ -1,10 +1,12 @@
 FROM golang:1.26.5-alpine AS schema
 ARG GOPROXY="https://proxy.golang.org|https://goproxy.cn|direct"
-WORKDIR /app
-COPY backend/go.mod backend/go.sum ./backend/
-COPY backend/cmd ./backend/cmd
-COPY backend/internal ./backend/internal
-RUN cd backend && GOWORK=off go run github.com/swaggo/swag/cmd/swag@v1.16.6 init -d cmd/ai2workspace,internal -g main.go --parseInternal -o api --outputTypes go,json --quiet
+WORKDIR /app/backend
+ENV GOWORK=off
+COPY backend/go.mod backend/go.sum ./
+RUN go mod download
+COPY backend/cmd ./cmd
+COPY backend/internal ./internal
+RUN go generate ./cmd/ai2workspace
 
 FROM node:24.19.0-alpine AS build
 RUN corepack enable && corepack prepare pnpm@12.4.2 --activate

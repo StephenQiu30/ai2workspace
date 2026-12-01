@@ -1,12 +1,12 @@
 FROM golang:1.26.5-alpine AS build
 ARG GOPROXY="https://proxy.golang.org|https://goproxy.cn|direct"
-WORKDIR /app
+WORKDIR /app/backend
 ENV GOWORK=off
 COPY backend/go.mod backend/go.sum ./
 RUN go mod download
 COPY backend/cmd ./cmd
 COPY backend/internal ./internal
-RUN go run github.com/swaggo/swag/cmd/swag@v1.16.6 init -d cmd/ai2workspace -g main.go --parseInternal --parseDependencyLevel 3 -o api --outputTypes go,json --quiet
+RUN go generate ./cmd/ai2workspace
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ai2workspace ./cmd/ai2workspace
 
 FROM alpine:3.23

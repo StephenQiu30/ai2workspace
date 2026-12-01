@@ -6,11 +6,11 @@
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm openapi2ts
+pnpm api:generate
 pnpm dev --hostname 127.0.0.1
 ```
 
-原生开发先按[后端说明](../backend/README.md)执行 `make generate` 并启动 Go 后端。默认访问 `http://127.0.0.1:3121`，Next.js 将同源 API 转发到本地 3123。
+本地生成需要 Go 和 Make，可在启动服务前执行。联调时按[后端说明](../backend/README.md)启动 Go 后端。默认访问 `http://127.0.0.1:3121`，Next.js 将同源 API 转发到本地 3123。
 
 ## 原创 IP 页面
 
@@ -21,7 +21,7 @@ pnpm dev --hostname 127.0.0.1
 ## 生成、检查与构建
 
 ```sh
-pnpm openapi2ts
+pnpm api:generate
 pnpm format:check
 pnpm lint
 pnpm types:check
@@ -29,11 +29,9 @@ pnpm test
 pnpm build
 ```
 
-按 [Umi OpenAPI 官方独立接入方式](https://github.com/chenshuai2144/openapi2typescript#usage)，根配置为 `openapi2ts.config.ts`，`package.json` 使用 `"openapi2ts": "openapi2ts"`，由官方 CLI 自动读取配置并生成 `src/services/generated/`。生成代码忽略提交，禁止手改。
+新增或调整接口时，更新 Go Handler 上的 Swaggo 注解及对应 DTO，然后执行 `pnpm api:generate`。Swaggo 先生成 `backend/api/swagger.json`，再由 `pnpm openapi2ts` 调用官方 CLI。CLI 自动读取本目录的 `openapi2ts.config.ts`，将请求函数与类型写入 `src/services/generated/api/`。Docker 分别在 Go 和 Node 构建阶段执行这两步。两个生成目录均由 Git 忽略。[Umi OpenAPI 官方用法](https://github.com/chenshuai2144/openapi2typescript#使用方法)
 
-`openapi2ts.config.ts` 读取后端统一生成的 Swagger JSON。首次使用或接口更新时先由后端生成 Swagger，再生成前端调用并检查。Docker 构建通过官方 CLI 使用 schema 阶段的产物完成生成。
-
-`src/lib/request/transport.ts` 提供通用 Axios 适配。`server.ts` 使用 `server-only` 保护内部配置，并按单次请求传递服务端地址及适用的登录会话。浏览器使用同源路径。
+业务页面直接导入生成的请求函数。生成器通过 `requestImportStatement` 引入 `src/lib/request/transport.ts` 的 `request`，由 Axios 发起请求并返回响应正文。浏览器使用同源路径，服务端由 `server.ts` 按单次请求传入后端地址与会话信息。
 
 `API_ORIGIN` 如设置，须是无凭据、路径、查询或片段的 HTTP(S) origin。原生开发默认使用 `http://127.0.0.1:3123`。容器构建与运行使用 `http://backend:3123`。正式部署的外部地址和依赖以相应环境配置与验收为准。
 
