@@ -1,0 +1,455 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Pi 知识 Agent 如何引用授权资料",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": ".archify/workflow-pi-knowledge-20261130-174257/agent-run.html",
+    "parentHref": "services.html",
+    "feedback_links": false,
+    "legend": {
+      "mode": "hidden"
+    },
+    "repository": {
+      "url": "https://github.com/StephenQiu30/ai2workspace.git",
+      "revision": "c990f16127f01f7ae83c09329e67a3991370eabe"
+    }
+  },
+  "lanes": [
+    {
+      "id": "index",
+      "label": "已有基础 · Go 管理资料与索引"
+    },
+    {
+      "id": "tools",
+      "label": "目标 · Go 授权与 Pi 工具调用"
+    },
+    {
+      "id": "answer",
+      "label": "目标 · 依据与交付"
+    },
+    {
+      "id": "blocked",
+      "label": "撤回与失权",
+      "variant": "exception"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "register",
+      "lane": "index",
+      "col": 0,
+      "type": "frontend",
+      "label": "登记知识来源",
+      "sublabel": "维护者提交授权资料",
+      "explanation": "Go 验证管理权限，登记来源、标题、原文与版本。仓库现有代码支持手工文档和课程文本。",
+      "sources": [
+        {
+          "path": "backend/internal/agent/application/knowledge/knowledge.go",
+          "line": 236,
+          "end_line": 263,
+          "label": "现有来源类型和所有者校验"
+        },
+        {
+          "path": "backend/internal/agent/application/knowledge/knowledge.go",
+          "line": 265,
+          "end_line": 284,
+          "label": "现有来源登记、版本与存储"
+        }
+      ]
+    },
+    {
+      "id": "chunks",
+      "lane": "index",
+      "col": 1,
+      "type": "backend",
+      "label": "按版本切片",
+      "sublabel": "记录来源与片段位置",
+      "explanation": "Go 对来源的指定版本执行索引，保留片段序号与版本。已成功的同版本任务可以复用。",
+      "sources": [
+        {
+          "path": "backend/internal/agent/application/knowledge/knowledge.go",
+          "line": 345,
+          "end_line": 375,
+          "label": "现有按来源版本登记索引任务"
+        },
+        {
+          "path": "backend/internal/agent/application/knowledge/knowledge.go",
+          "line": 460,
+          "end_line": 475,
+          "label": "现有切片与就绪版本"
+        },
+        {
+          "path": "backend/internal/agent/domain/knowledge/knowledge.go",
+          "line": 80,
+          "end_line": 87,
+          "label": "现有切片序号与版本字段"
+        }
+      ]
+    },
+    {
+      "id": "published",
+      "lane": "index",
+      "col": 2,
+      "type": "database",
+      "label": "发布就绪版本",
+      "sublabel": "Go 维护可检索索引",
+      "explanation": "有权维护者选择已就绪版本发布。Go 核对版本和撤回状态，然后替换当前可检索的片段。",
+      "sources": [
+        {
+          "path": "backend/internal/agent/application/knowledge/knowledge.go",
+          "line": 516,
+          "end_line": 542,
+          "label": "现有就绪校验与发布版本"
+        },
+        {
+          "path": "workspace/content/prd/006-知识库与检索产品需求.md",
+          "line": 56,
+          "end_line": 62,
+          "label": "维护者发布与撤回规则"
+        }
+      ]
+    },
+    {
+      "id": "grant",
+      "lane": "tools",
+      "col": 0,
+      "type": "security",
+      "label": "Go 接受提问",
+      "sublabel": "绑定可读范围与预算",
+      "explanation": "目标设计由 Go 验证请求身份，绑定本次运行可用的知识库和用途，并在发起模型调用前预占预算。",
+      "sources": [
+        {
+          "path": "backend/internal/agent/module.go",
+          "line": 41,
+          "end_line": 60,
+          "label": "已有问答身份解析入口"
+        },
+        {
+          "path": "backend/internal/agent/application/agent/agent.go",
+          "line": 627,
+          "end_line": 641,
+          "label": "现有问答预算预占与运行登记"
+        },
+        {
+          "path": "workspace/content/prd/006-知识库与检索产品需求.md",
+          "line": 72,
+          "end_line": 75,
+          "label": "知识范围与用户当前权限"
+        }
+      ]
+    },
+    {
+      "id": "pi",
+      "lane": "tools",
+      "col": 1,
+      "type": "backend",
+      "label": "Pi 发起检索",
+      "sublabel": "私有 Node.js 执行器",
+      "explanation": "拟用 TypeScript 在私有 Node.js 进程运行 Earendil Pi Agent Core。Go 分派问题和受限运行上下文。项目仅为 Pi 注册 search、read 两个只读知识工具，均由 Go 执行授权检查。仓库证据指向当前 Go 装配位置，Pi 接入属于目标设计。",
+      "sources": [
+        {
+          "path": "backend/internal/agent/module.go",
+          "line": 106,
+          "end_line": 120,
+          "label": "现有 Go 问答装配位置"
+        },
+        {
+          "path": "workspace/content/prd/006-知识库与检索产品需求.md",
+          "line": 58,
+          "end_line": 64,
+          "label": "已有授权问答的产品约束"
+        }
+      ]
+    },
+    {
+      "id": "search",
+      "lane": "tools",
+      "col": 2,
+      "type": "security",
+      "label": "Go 执行 search",
+      "sublabel": "按范围检索候选片段",
+      "explanation": "Pi 调用项目的 search 工具。Go 限定当前运行可读的知识库、最新授权与已发布版本，返回候选片段的来源、版本及位置。Pi 选择候选后再调用 read。",
+      "sources": [
+        {
+          "path": "backend/internal/agent/application/knowledge/knowledge.go",
+          "line": 725,
+          "end_line": 741,
+          "label": "现有按发布版本筛选片段"
+        },
+        {
+          "path": "backend/internal/agent/application/knowledge/knowledge.go",
+          "line": 764,
+          "end_line": 795,
+          "label": "现有权限核验与检索定位"
+        },
+        {
+          "path": "workspace/content/prd/006-知识库与检索产品需求.md",
+          "line": 60,
+          "end_line": 64,
+          "label": "检索与打开引用时核验"
+        }
+      ]
+    },
+    {
+      "id": "read",
+      "lane": "tools",
+      "col": 3,
+      "type": "security",
+      "label": "Go 执行 read",
+      "sublabel": "复核授权后读原文",
+      "explanation": "Pi 按 search 给出的来源、版本和片段定位调用 read。Go 检查本次运行范围、当前权限和来源状态，再将允许读取的原文片段返回给 Pi。只读工具的接入属于目标设计。",
+      "sources": [
+        {
+          "path": "backend/internal/agent/domain/knowledge/knowledge.go",
+          "line": 105,
+          "end_line": 115,
+          "label": "现有引用定位结构"
+        },
+        {
+          "path": "backend/internal/agent/application/knowledge/knowledge.go",
+          "line": 847,
+          "end_line": 873,
+          "label": "现有来源与访问权限复核"
+        },
+        {
+          "path": "workspace/content/prd/006-知识库与检索产品需求.md",
+          "line": 60,
+          "end_line": 64,
+          "label": "引用打开与失权规则"
+        }
+      ]
+    },
+    {
+      "id": "lack",
+      "lane": "answer",
+      "col": 2,
+      "type": "messagebus",
+      "label": "区分检索状态",
+      "sublabel": "依据不足或故障重试",
+      "explanation": "允许范围内没有相关资料时，返回依据不足。检索、读取或授权服务出错时，返回服务故障及重试入口。失权资料的正文及引用不交给用户。",
+      "sources": [
+        {
+          "path": "backend/internal/agent/application/knowledge/knowledge.go",
+          "line": 760,
+          "end_line": 778,
+          "label": "现有权限服务故障处理"
+        },
+        {
+          "path": "workspace/content/prd/006-知识库与检索产品需求.md",
+          "line": 60,
+          "end_line": 64,
+          "label": "无有效证据与故障分别呈现"
+        }
+      ]
+    },
+    {
+      "id": "compose",
+      "lane": "answer",
+      "col": 3,
+      "type": "backend",
+      "label": "Pi 整理回答",
+      "sublabel": "附来源、版本、定位",
+      "explanation": "Pi 根据 read 返回的授权原文生成候选答复，逐项关联可核对的引用，交回 Go。若片段不足以支持结论，明确指出缺少的依据。",
+      "sources": [
+        {
+          "path": "workspace/content/prd/006-知识库与检索产品需求.md",
+          "line": 58,
+          "end_line": 64,
+          "label": "授权证据与引用规则"
+        },
+        {
+          "path": "backend/internal/agent/domain/knowledge/knowledge.go",
+          "line": 105,
+          "end_line": 115,
+          "label": "现有引用字段"
+        }
+      ]
+    },
+    {
+      "id": "verify",
+      "lane": "answer",
+      "col": 4,
+      "type": "security",
+      "label": "Go 复核与记账",
+      "sublabel": "记录运行、引用和用量",
+      "explanation": "交付前核验回答实际引用的来源。Go 保管工具调用的审计记录与费用，结算已知用量，未知用量进入核对。",
+      "sources": [
+        {
+          "path": "backend/internal/agent/application/agent/agent.go",
+          "line": 808,
+          "end_line": 834,
+          "label": "现有交付前复核与已发生费用"
+        },
+        {
+          "path": "backend/internal/agent/application/agent/agent.go",
+          "line": 850,
+          "end_line": 872,
+          "label": "现有已知与未知用量结算"
+        },
+        {
+          "path": "backend/internal/agent/application/agent/agent.go",
+          "line": 875,
+          "end_line": 898,
+          "label": "现有运行、回答、引用和用量关联"
+        }
+      ]
+    },
+    {
+      "id": "answer",
+      "lane": "answer",
+      "col": 5,
+      "type": "frontend",
+      "label": "查看回答与原文",
+      "sublabel": "点击引用回到出处",
+      "explanation": "复核通过的回答可见。点击引用时 Go 再检查当前权限，并用来源、版本及片段位置定位。读取历史回答时，同样重新检查是否仍可见。",
+      "sources": [
+        {
+          "path": "workspace/content/prd/006-知识库与检索产品需求.md",
+          "line": 58,
+          "end_line": 64,
+          "label": "来源、版本、定位及打开复核"
+        },
+        {
+          "path": "backend/internal/agent/application/agent/agent.go",
+          "line": 506,
+          "end_line": 519,
+          "label": "现有历史回答复核和隐藏"
+        }
+      ]
+    },
+    {
+      "id": "revoked",
+      "lane": "blocked",
+      "col": 4,
+      "type": "security",
+      "label": "拦截失权内容",
+      "sublabel": "历史回答同步复核",
+      "explanation": "Go 停止交付含已撤回来源或失效权限的答案。历史回答再打开时，隐藏受保护的内容。审计保留所需运行关联与已发生的费用。",
+      "sources": [
+        {
+          "path": "backend/internal/agent/application/knowledge/knowledge.go",
+          "line": 559,
+          "end_line": 575,
+          "label": "现有撤回状态与停用"
+        },
+        {
+          "path": "backend/internal/agent/application/agent/agent.go",
+          "line": 506,
+          "end_line": 519,
+          "label": "现有历史正文隐藏"
+        },
+        {
+          "path": "backend/internal/agent/application/agent/agent.go",
+          "line": 808,
+          "end_line": 834,
+          "label": "现有交付前拒绝和费用处置"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "register-chunks",
+      "from": "register",
+      "to": "chunks"
+    },
+    {
+      "id": "chunks-published",
+      "from": "chunks",
+      "to": "published"
+    },
+    {
+      "id": "published-search",
+      "from": "published",
+      "to": "search",
+      "label": "已发布"
+    },
+    {
+      "id": "grant-pi",
+      "from": "grant",
+      "to": "pi"
+    },
+    {
+      "id": "pi-search",
+      "from": "pi",
+      "to": "search"
+    },
+    {
+      "id": "search-read",
+      "from": "search",
+      "to": "read",
+      "label": "Pi 选取命中"
+    },
+    {
+      "id": "search-lack",
+      "from": "search",
+      "to": "lack",
+      "label": "空或失败",
+      "variant": "dashed",
+      "role": "branch"
+    },
+    {
+      "id": "read-compose",
+      "from": "read",
+      "to": "compose",
+      "label": "获准片段"
+    },
+    {
+      "id": "compose-verify",
+      "from": "compose",
+      "to": "verify"
+    },
+    {
+      "id": "verify-answer",
+      "from": "verify",
+      "to": "answer",
+      "label": "通过",
+      "variant": "emphasis"
+    },
+    {
+      "id": "verify-revoked",
+      "from": "verify",
+      "to": "revoked",
+      "label": "失权",
+      "variant": "security",
+      "role": "branch"
+    }
+  ],
+  "mainPath": [
+    "grant",
+    "pi",
+    "search",
+    "read",
+    "compose",
+    "verify",
+    "answer"
+  ],
+  "cards": [
+    {
+      "dot": "violet",
+      "title": "Pi 与 Go 的分工",
+      "items": [
+        "私有 Node.js 执行器使用 @earendil-works/pi-agent-core。search、read 是项目注册给 Pi 的只读工具。",
+        "Go 持有原文、索引和访问规则，负责授权、工具调用审计、预算预占与用量结算。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "证据与异常",
+      "items": [
+        "没有命中，或原文无法支撑结论，答复提示依据不足。检索或读取服务出错时显示故障并允许重试。",
+        "来源撤回后，Go 停止新检索，交付前复核引用。打开旧回答和原文时按当前权限处理。"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "工程基线与目标",
+      "items": [
+        "Go 已有资料登记、按版本切片与发布、检索、交付前和历史引用复核，以及问答费用治理。",
+        "图中 Pi 执行器、只读工具接入和逐次工具审计是本次的设计目标，仍需实现与验收。"
+      ]
+    }
+  ]
+}

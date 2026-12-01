@@ -1,211 +1,65 @@
 ---
-title: 013 · 制作Agent与任务编排实施计划
-description: 在制作页面执行编剧、分镜和一致性校验，保留有证据的候选、可恢复的运行记录与可核对的费用。
+title: 013 · PI 知识库问答实施计划
+description: 验证 Go 与 PI 的私有运行边界、知识工具、回答引用、资料变更和用量核对。
 ---
 
-> **执行者须知**　评审并获准执行后，选用 `superpowers:subagent-driven-development` 或 `superpowers:executing-plans`，按任务逐项验证。方框记录执行进度。
+> **执行者须知**　获得实施授权后可用 `superpowers:subagent-driven-development` 或 `superpowers:executing-plans` 逐项执行。
 
-**Goal**　在制作页面执行编剧、分镜和一致性校验，保留有证据的候选、可恢复的运行记录与可核对的费用。
+**Goal**　在一个已获授权的知识库中完成可查证的问答，并验证来源换版、撤回后的行为。
 
-**Architecture**　`agent` 持有运行、步骤与费用账本。助手模块执行 Agent 步骤，通过 AI 网关调用模型，经 Redis/SSE 发出进度。按任务恢复需求使用 Temporal。`creation` 独立执行人工采纳。
+**Architecture**　Go 持有业务 API、运行、授权、模型与用量。私有 Node 子进程通过 stdio 执行 Pi Agent Core 问答循环。`search` 与 `read` 消费 RAG 提供的有版本、可复核的来源。
 
-**Tech Stack**　Go / PostgreSQL、Temporal Go / TS SDK、Vercel AI SDK、独立 AI 网关、Redis / SSE、Next.js。
+**Tech Stack**　Go、PostgreSQL、TypeScript、Node、Pi Agent Core、Next.js。具体 PI 版本以接入时通过协议验证的锁文件为准。
 
-**Spec**　[需求](../requirement/013-制作Agent与任务编排需求记录.md) · [专题设计](../design/014-制作Agent与任务编排设计.md) · [专题 PRD](../prd/012-制作Agent与任务编排产品需求.md) · [系统设计与联合验收](../design/018-原创IP首版系统设计与验收总览.md) · [项目总体设计](../../01-项目总体设计.md#7-选型与验证)
+**Spec**　[需求](../requirement/013-制作Agent与任务编排需求记录.md) · [问答 PRD](../prd/012-制作Agent与任务编排产品需求.md) · [PI 运行设计](../design/020-Agent模块组织与执行设计.md) · [检索与来源计划](./012-制作知识库与RAG实施计划.md)
 
-| 计划 ID | 专题 | 定义与执行状态 |
-| --- | --- | --- |
-| `PLAN-learnis-production-agent` | 学屿（`ai2workspace`）／制作Agent与任务编排 | 计划草案，任务未开始 |
+| 计划 ID | 状态 |
+| --- | --- |
+| `PLAN-learnis-production-agent` | 首版草案。T-01 至 T-04 未开始；历史编剧、分镜计划由本次知识问答范围取代。 |
 
 ## Global Constraints
 
-- 固定为编剧、分镜、一致性校验三步。媒体生成遵守同一准入、候选与费用规则。渲染产物规则由成片计划维护。正式稿、发布和交易只由对应用户接口操作。
-- 媒体生成供应商和 AI 网关产品未定，先使用接口桩。未知成本依据已确认的供应商事件追查。
-- 文中新增的业务代码、测试与页面路径是规划目标。现有 `frontend/src/app/manage/ai-usage/page.tsx` 与旧助手的账务行为作为回归依据。后端 REST 契约从 Go DTO 和 Swaggo 生成，再更新 Umi 客户端。
-- 测试命令在目标工程建立后使用。真实付费、外部生产实例、提交和发布分别按实际授权执行。
+来源版本、授权与索引复用 RAG 专题。业务 API 保持由 Go DTO 和 Swaggo 生成 Swagger，再生成前端调用。下列新增路径为实施建议。测试在独立 `tests/` 目录，默认使用隔离资料、模拟模型与本地 PI 执行器。
 
 ## Review Focus
 
-- TestRunAdmission：并发请求只创建一次运行和预算预占。
-- TestUnknownAttempt：超时或接收失败时保留供应商原请求，避免重复费用。
-- TestAgentCandidateBoundary：含状态变更指令的资料或候选无法越权。
-- TestStepRecovery / TestRunEventsAccess：失败步骤重试、迟到结果和 SSE 断线均受版本及权限约束。
-- TestUsageReconciliation：重复扣费回报或取消后的迟到用量只结算一次。
+重放同键请求时仅登记一次；跨工作区或撤回资料无法进入模型上下文；PI 退出后 Go 能定位运行；超时后的迟到用量只结算一次；旧回答重新打开时正确隐藏失效内容。
 
-## 前置依赖与文件职责
+### Task T-01 登记问答并连接私有 PI 执行器
 
-编排与费用可以用模拟依赖验证。候选联调需 [011 T-01/T-02](./011-剧本分镜与成片制作实施计划.md)，真实上下文需 [012 T-02/T-03](./012-制作知识库与RAG实施计划.md)。真实模型调用在供应商、额度与费用核对责任确认后执行。
+**接口与文件。** 建议在 `backend/internal/agent/application/agent/knowledge_run.go` 受理问题，`backend/internal/agent/adapter/pi/` 管理进程协议，`backend/internal/agent/adapter/pi/runtime/` 放置私有 Node 执行器。使用现有 `backend/internal/agent/module.go` 装配，必要记录统一加入 `backend/schema.sql`。输入包括问题、知识库与请求键，输出为可查询的运行 ID。
 
-| 任务 | 前置依赖 | 主要交付 |
-| --- | --- | --- |
-| T-01 | 010 T-01，候选联调接 011 T-02 | 登记可恢复运行并预占预算 |
-| T-02 | T-01，011 T-01、T-02，012 T-02、T-03 | 运行三步制作 Agent 并人工采纳 |
-| T-03 | T-01、T-02 | 提供任务状态与步骤恢复 |
-| T-04 | T-01、T-03 | 核对用量与取消后的费用 |
+- [ ] 在拟新增的 `backend/tests/agent/knowledge_run_test.go` 建立同键同问题、同键内容冲突和子进程中止三个失败用例。
+- [ ] 从 `backend/` 运行 `go test ./tests/agent -run TestKnowledgeRun`，确认用例能检出当前缺失的运行能力。
+- [ ] 以受控模型实现一轮 PI 工具请求与模型事件的 stdio 往返。Go 限制消息大小、并发和超时，重放时核对作用域与请求指纹。
+- [ ] 重跑上述测试，检查仅有一个持久运行，取消或异常退出后子进程已回收。覆盖 AC-02、AC-12。
 
-### Task T-01 登记可恢复运行并预占预算
+### Task T-02 提供带可靠出处的知识问答
 
-**依据与依赖**　R-02 / FR-02 / AC-02。R-03 / FR-03 / AC-03。NFR-02 / AC-12。前置为 010 T-01。候选联调接 011 T-02。对照本专题需求与 PRD。**状态**　未开始。
+**接口与文件。** 接 T-01 与[知识库实施计划](./012-制作知识库与RAG实施计划.md)的授权检索。`backend/internal/agent/application/knowledge/` 提供 `search` 和 `read` 的授权结果，PI 工具注册在 T-01 的执行器。扩展 `backend/internal/agent/application/provider/model.go` 与 `adapter/provider/` 处理工具调用事件。前端从知识页调用生成客户端。
 
-**Files**
+- [ ] 在拟新增的 `backend/tests/agent/knowledge_answer_test.go` 定义有据、无据、跨库、无效引用、索引失败五类样本。
+- [ ] 从 `backend/` 运行 `go test ./tests/agent -run TestKnowledgeAnswer`，确认现有实现未能满足新断言。
+- [ ] 接通受限检索与按版本读取，转换工具调用 ID、参数和结果。Go 在交付前验证回答引用属于本轮实际读过的片段。接入知识页提问和引用跳转。
+- [ ] 重跑测试并在工作台打开答案的出处，核对预期段落、版本和权限。覆盖 AC-01、AC-11。
 
-新增
+### Task T-03 验证来源换版、撤回与历史回看
 
-```text
-backend/internal/agent/application/agent/production_run.go
-backend/internal/agent/application/usage/production_budget.go
-backend/internal/agent/application/agent/production_workflow.go
-```
+**接口与文件。** 接 T-02。以 `backend/internal/agent/application/knowledge/knowledge.go` 的来源状态和引用复核能力为基础，在问答用例处理历史回答及后续模型上下文。维护动作复用知识库页面。
 
-在 `backend/schema.sql` 更新对应业务表。
+- [ ] 在 `backend/tests/agent/knowledge_answer_test.go` 添加换版、撤回、成员失权和恢复会话的失败用例。
+- [ ] 更新来源版本后提问，再撤回来源、打开旧回答和旧链接并追问。记录检索、读取、模型上下文及页面四处的观察结果。
+- [ ] 补齐模型发送前和读取历史时的授权复核。不能安全区分受限转述时遮蔽整条回答。
+- [ ] 重跑 `go test ./tests/agent -run TestKnowledgeAnswer` 并核对旧来源标识保留、旧正文受保护、可用新版本可定位。覆盖 AC-02、AC-11、AC-13。
 
-**Test**
+### Task T-04 核对模型费用并回放首批样本
 
-```text
-backend/tests/agent/production_agent_run_test.go
-```
+**接口与文件。** 接 T-01 至 T-03。使用 `backend/internal/agent/application/usage/` 和对应 PostgreSQL 适配层，关联运行、尝试、供应商请求及用量。拟将脱敏评测样本置于 `backend/tests/agent/testdata/`。
 
-**Interfaces**　StartProductionRun(work_id, input_version_id, step, idempotency_key) → run_id 与准入状态。RetryStep(run_id, step_id) → 已确认可重试的 attempt_id。
-
-- [ ] TestRunAdmission：并发重复点击返回同一 run_id、一次预算预占。额度不足的请求不会到达网关。TestUnknownAttempt：网关结果未知时保持原 attempt，重复触发不新增调用或扣费请求。
-- [ ] 在 `backend/` 执行以下命令，确认用例已被运行并因目标行为缺失而失败。
-
-  ```sh
-  go test -race ./tests/... -run '^(TestRunAdmission|TestUnknownAttempt)$'
-  ```
-- [ ] 事务内做版本、权限与预算检查并保存运行，Workflow ID 与幂等键绑定。调用前写入尝试标识。若运行已登记但启动中断，恢复同一运行。
-- [ ] 重跑上述 Go 测试，确认列出的用例均通过。
-- [ ] 并行、缺额和启动失败样本通过，编辑页面可继续手工操作。
-
-### Task T-02 运行三步制作 Agent 并人工采纳
-
-**依据与依赖**　R-01 / FR-01 / AC-01。NFR-01 / AC-11。前置为 T-01。011 T-01、T-02。012 T-02、T-03。对照本专题需求与 PRD。**状态**　未开始。
-
-**Files**
-
-新增
-
-```text
-backend/internal/agent/application/agent/script.go
-backend/internal/agent/application/agent/storyboard.go
-backend/internal/agent/application/agent/continuity.go
-backend/internal/agent/adapter/provider/production.go
-frontend/src/features/studio/production_candidates.tsx
-```
-
-修改
-
-```text
-backend/internal/agent/application/agent/production_workflow.go
-```
-
-**Test**
-
-```text
-backend/tests/agent/production_agent_candidates_test.go
-```
-
-**Interfaces**　固定候选结构包含场景对白、镜头提案、冲突或依据不足。记录 `input_version_id`、`config_version` 与 `Evidence[]`。调用 011 T-02 的 RecordCandidate，接受动作通过 ApplyCandidate 完成。
-
-- [ ] TestAgentCandidateBoundary：有证据冲突与无证据分别可识别。包含发布、交易指令的候选不会执行越权工具。作者拒绝候选后正式快照保持原样。
-- [ ] 在 `backend/` 执行以下命令，确认用例已被运行并因目标行为缺失而失败。
-
-  ```sh
-  go test -race ./tests/... -run '^(TestAgentCandidateBoundary)$'
-  ```
-- [ ] 实现三种结构化输出、明确的工具白名单和授权 RAG 输入。在剧本、分镜及审片分别接入生成草稿、转为分镜及检查一致性入口。候选列表支持编辑、拒绝与显式采纳。获准媒体生成只回写候选引用。采纳时再次校验输入版本和使用权。
-- [ ] 重跑上述 Go 测试，确认列出的用例均通过。前端变更在 `frontend/` 运行 `pnpm lint`、`pnpm types:check`、`pnpm test`，并完成相应页面场景。
-- [ ] 模拟三步后人工分别采用和拒绝。保留引用版本、候选和采纳记录。
-
-### Task T-03 提供任务状态与步骤恢复
-
-**依据与依赖**　R-02 / FR-02 / AC-02。NFR-03 / AC-13。前置为 T-01、T-02。对照本专题需求与 PRD。**状态**　未开始。
-
-**Files**
-
-新增
-
-```text
-backend/internal/agent/adapter/http/assistant/run_events.go
-frontend/src/features/studio/production_run_drawer.tsx
-```
-
-在 `backend/schema.sql` 更新对应业务表。
-
-修改
-
-```text
-backend/internal/agent/application/agent/production_workflow.go
-```
-
-**Test**
-
-```text
-backend/tests/agent/production_agent_recovery_test.go
-```
-
-**Interfaces**　GetProductionRun(run_id) → 输入版、步骤、引用、费用状态。CancelProductionRun(run_id) → 取消状态。SSE 有 run_id、event_id 和 step_status，重连可取持久状态。
-
-- [ ] TestStepRecovery：分镜失败时保留编剧产物，明确重试只重跑失败步骤，输入改版后迟到结果为待复核。TestRunEventsAccess：刷新、断线重连或无权订阅不丢权威状态且不泄密。
-- [ ] 在 `backend/` 执行以下命令，确认用例已被运行并因目标行为缺失而失败。
-
-  ```sh
-  go test -race ./tests/... -run '^(TestStepRecovery|TestRunEventsAccess)$'
-  ```
-- [ ] 持久化状态与审计后再推送。取消与已完成回调的先后结果可解释，失败原因区分可重试与待核对。详情展示脱敏后的输入及引用。
-- [ ] 重跑上述 Go 测试，确认列出的用例均通过。前端变更在 `frontend/` 运行 `pnpm lint`、`pnpm types:check`、`pnpm test`，并完成相应页面场景。
-- [ ] 以一例失败运行追踪到步骤、版本、证据及计费状态，核对前端和日志的暗字段。
-
-### Task T-04 核对用量与取消后的费用
-
-**依据与依赖**　R-03 / FR-03 / AC-03。NFR-02 / AC-12。NFR-03 / AC-13。前置为 T-01、T-03。对照本专题需求与 PRD。**状态**　未开始。
-
-**Files**
-
-新增
-
-```text
-backend/internal/agent/application/usage/production_usage.go
-frontend/src/app/manage/ai-usage/production/page.tsx
-```
-
-在 `backend/schema.sql` 更新对应业务表。
-
-修改
-
-```text
-backend/internal/agent/adapter/provider/production.go
-```
-
-**Test**
-
-```text
-backend/tests/agent/production_agent_usage_test.go
-```
-
-**Interfaces**　ReconcileProductionUsage(attempt_id, provider_request_id, usage) → settled 或 pending_review。凭已确认结果结算或释放，未知保留核对记录。
-
-- [ ] TestUsageReconciliation：已知、未知、取消和晚到回报均可追踪，重复回报不重复结算，待核对前不重发外部调用，页面及日志不返回密钥。
-- [ ] 在 `backend/` 执行以下命令，确认用例已被运行并因目标行为缺失而失败。
-
-  ```sh
-  go test -race ./tests/... -run '^(TestUsageReconciliation)$'
-  ```
-- [ ] 按 attempt_id 对齐成本、预占和实扣。运营视图关联步骤和供应商记录。真实调用只在批准的测试额度内追加。
-- [ ] 重跑上述 Go 测试，确认列出的用例均通过。前端变更在 `frontend/` 运行 `pnpm lint`、`pnpm types:check`、`pnpm test`，并完成相应页面场景。
-- [ ] 在网关模拟下对账通过，审核后另录授权环境的供应商调用凭证。
+- [ ] 在 `backend/tests/agent/budget_test.go` 增加已知结果、未知结果、取消后迟到和重复回执的失败用例，断言同一供应商尝试只产生一份结算。
+- [ ] 实现调用前预占与尝试登记，未知时保留额度待核对，预算不足时在问答页告知原因。
+- [ ] 从 `backend/` 运行 `go test ./tests/agent`。用同一份样本比较引用版本、依据、越权内容、模型调用次数和用量，另按实际授权开展真实模型验收。覆盖 AC-03、AC-12、AC-13。
 
 ## 验收覆盖与证据
 
-| 验收依据 | 任务 | 核对方法 | 结果 |
-| --- | --- | --- | --- |
-| AC-02、AC-03、AC-12 | T-01 | 并行、缺额和启动失败样本通过，编辑页面可继续手工操作。 | 未执行 |
-| AC-01、AC-11 | T-02 | 模拟三步后人工分别采用和拒绝。保留引用版本、候选和采纳记录。 | 未执行 |
-| AC-02、AC-13 | T-03 | 以一例失败运行追踪到步骤、版本、证据及计费状态，核对前端和日志的暗字段。 | 未执行 |
-| AC-03、AC-12、AC-13 | T-04 | 在网关模拟下对账通过，审核后另录授权环境的供应商调用凭证。 | 未执行 |
-
-运行样本显示已知冲突和依据不足，失败可恢复，未知用量可核对。保留手工制作路径。 实际证据随任务记录版本、环境、样本、操作、结果和链接，区分模拟、隔离环境与授权试点。
-
-## 交付与交接
-
-计划由 `workspace-plan` 与 `superpowers:writing-plans` 编写，已保存供评审。实施、业务验收与发布均待执行。共享依赖和联合验收顺序见[专题索引](../00-文档导航.md#学屿原创-ip-制作与共创-saas)。
+R-02、R-03、R-05 至 R-07 及 NFR-01 至 NFR-03 分别映射至以上任务。R-01 保留早期制作候选记录。R-04 可在 T-04 样本上按需比较单 Agent 和分工核对引用的结果，两组使用同一权限和总预算。试点资料、模型、预算、工具调用协议兼容性及各任务的执行证据均待验证。[方向与待确认问题](../requirement/013-制作Agent与任务编排需求记录.md)

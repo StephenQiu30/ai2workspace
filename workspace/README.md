@@ -35,6 +35,8 @@ description: 简短介绍
 
 文档之间使用相对 Markdown 链接。目录标题与首页顺序沿用 [Fumadocs 页面约定](https://www.fumadocs.dev/docs/next/page-conventions)。
 
+正文内嵌 Archify 图时，使用带标题的 Markdown 链接，例如 `[Pi 知识问答与引用流程](/design/services/agent-run.html "Archify")`。渲染后的页面直接显示同站交互图，链接文字成为其无障碍名称。普通链接仍可用于全屏查看或下载 SVG。
+
 `.local/` 是忽略提交的本机资料目录。凭据、私有配置和运行日志留在知识库内容源之外。
 
 ## 检查与预览

@@ -1,0 +1,430 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "学屿 · 服务架构与 Pi 知识问答",
+    "locale": "zh-CN",
+    "output": ".archify/architecture-pi-services-20261130-174249/services.html",
+    "quality_profile": "showcase",
+    "feedback_links": false,
+    "repository": {
+      "url": "https://github.com/StephenQiu30/ai2workspace.git",
+      "revision": "c990f16127f01f7ae83c09329e67a3991370eabe"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "reader",
+      "type": "external",
+      "label": "浏览器",
+      "sublabel": "创作者、观众与文档读者",
+      "sources": [
+        {
+          "path": "frontend/src/app/page.tsx",
+          "line": 4,
+          "end_line": 10
+        },
+        {
+          "path": "frontend/src/app/dashboard/page.tsx",
+          "line": 37,
+          "end_line": 54
+        },
+        {
+          "path": "workspace/README.md",
+          "line": 15,
+          "end_line": 17
+        }
+      ],
+      "pos": [
+        40,
+        260
+      ],
+      "size": [
+        150,
+        70
+      ]
+    },
+    {
+      "id": "web",
+      "type": "frontend",
+      "label": "Next.js 业务前端",
+      "sublabel": "孵化首页与制作工作台",
+      "sources": [
+        {
+          "path": "frontend/src/app/page.tsx",
+          "line": 4,
+          "end_line": 10
+        },
+        {
+          "path": "frontend/next.config.ts",
+          "line": 3,
+          "end_line": 11
+        },
+        {
+          "path": "frontend/src/app/dashboard/page.tsx",
+          "line": 79,
+          "end_line": 89
+        }
+      ],
+      "tag": "本地 3121",
+      "pos": [
+        277,
+        260
+      ],
+      "size": [
+        150,
+        70
+      ]
+    },
+    {
+      "id": "core",
+      "type": "backend",
+      "label": "Go 模块化单体",
+      "sublabel": "身份、用途、来源版本与用量",
+      "sources": [
+        {
+          "path": "backend/internal/app/modules.go",
+          "line": 22,
+          "end_line": 38,
+          "label": "六个业务域的实际装配"
+        },
+        {
+          "path": "backend/internal/agent/module.go",
+          "line": 74,
+          "end_line": 103,
+          "label": "Go 端的知识、模型与用量适配"
+        },
+        {
+          "path": "backend/internal/agent/application/agent/agent.go",
+          "line": 808,
+          "end_line": 834,
+          "label": "既有问答的交付前复核与结算"
+        }
+      ],
+      "tag": "本地 3123",
+      "drilldowns": [
+        {
+          "href": "agent-run.html",
+          "label": "查看 Pi 如何查证并作答",
+          "diagram_type": "workflow"
+        }
+      ],
+      "pos": [
+        540,
+        260
+      ],
+      "size": [
+        180,
+        76
+      ]
+    },
+    {
+      "id": "sql",
+      "type": "database",
+      "label": "PostgreSQL",
+      "sublabel": "身份、来源版本、记录与用量",
+      "sources": [
+        {
+          "path": "backend/internal/app/modules.go",
+          "line": 22,
+          "end_line": 30,
+          "label": "共享数据库连接"
+        },
+        {
+          "path": "backend/schema.sql",
+          "line": 432,
+          "end_line": 466,
+          "label": "来源、版本与分块"
+        },
+        {
+          "path": "backend/schema.sql",
+          "line": 595,
+          "end_line": 638,
+          "label": "会话、运行及回答记录"
+        }
+      ],
+      "tag": "单一业务库",
+      "pos": [
+        815,
+        260
+      ],
+      "size": [
+        182,
+        70
+      ]
+    },
+    {
+      "id": "docs",
+      "type": "frontend",
+      "label": "Fumadocs 文档站",
+      "sublabel": "设计、需求与实施计划",
+      "sources": [
+        {
+          "path": "workspace/README.md",
+          "line": 15,
+          "end_line": 34
+        },
+        {
+          "path": "workspace/README.md",
+          "line": 53,
+          "end_line": 66
+        },
+        {
+          "path": "docker-compose.yml",
+          "line": 56,
+          "end_line": 66
+        }
+      ],
+      "tag": "独立静态站 · 3122",
+      "pos": [
+        40,
+        465
+      ],
+      "size": [
+        150,
+        70
+      ]
+    },
+    {
+      "id": "llm",
+      "type": "cloud",
+      "label": "模型供应商",
+      "sublabel": "Go 管理密钥与调用预算",
+      "sources": [
+        {
+          "path": "backend/internal/agent/adapter/provider/model.go",
+          "line": 271,
+          "end_line": 285
+        },
+        {
+          "path": "backend/internal/agent/adapter/provider/model.go",
+          "line": 296,
+          "end_line": 324
+        }
+      ],
+      "tag": "已提供适配",
+      "pos": [
+        814,
+        50
+      ],
+      "size": [
+        150,
+        70
+      ]
+    },
+    {
+      "id": "recall",
+      "type": "database",
+      "label": "Milvus（拟）",
+      "sublabel": "知识检索 · 召回候选片段",
+      "sources": [
+        {
+          "path": "workspace/01-项目总体设计.md",
+          "line": 70,
+          "end_line": 72
+        },
+        {
+          "path": "workspace/01-项目总体设计.md",
+          "line": 90,
+          "end_line": 97
+        }
+      ],
+      "tag": "拟接入",
+      "pos": [
+        304,
+        465
+      ],
+      "size": [
+        150,
+        70
+      ]
+    },
+    {
+      "id": "objects",
+      "type": "cloud",
+      "label": "腾讯云 COS（拟）",
+      "sublabel": "制作域 · 存素材与成片",
+      "sources": [
+        {
+          "path": "workspace/01-项目总体设计.md",
+          "line": 74,
+          "end_line": 76
+        },
+        {
+          "path": "workspace/01-项目总体设计.md",
+          "line": 90,
+          "end_line": 97
+        }
+      ],
+      "tag": "拟接入",
+      "pos": [
+        541,
+        465
+      ],
+      "size": [
+        160,
+        70
+      ]
+    },
+    {
+      "id": "render",
+      "type": "backend",
+      "label": "Remotion（拟）",
+      "sublabel": "制作域 · 按审片版本合成",
+      "sources": [
+        {
+          "path": "workspace/01-项目总体设计.md",
+          "line": 66,
+          "end_line": 68
+        },
+        {
+          "path": "workspace/01-项目总体设计.md",
+          "line": 74,
+          "end_line": 76
+        }
+      ],
+      "tag": "拟接入",
+      "pos": [
+        815,
+        465
+      ],
+      "size": [
+        150,
+        70
+      ]
+    },
+    {
+      "id": "pi",
+      "type": "backend",
+      "label": "Pi Agent Core（拟接入）",
+      "sublabel": "TypeScript / Node.js 执行器",
+      "pos": [
+        528,
+        40
+      ],
+      "size": [
+        192,
+        80
+      ],
+      "drilldowns": [
+        {
+          "href": "agent-run.html",
+          "label": "查看授权查证与出处回传",
+          "diagram_type": "workflow"
+        }
+      ],
+      "sources": [
+        {
+          "path": "backend/internal/agent/application/agent/agent.go",
+          "line": 695,
+          "end_line": 705,
+          "label": "现有 Go 问答的检索接入点"
+        },
+        {
+          "path": "backend/internal/agent/application/agent/agent.go",
+          "line": 778,
+          "end_line": 788,
+          "label": "现有 Go 问答的模型调用接入点"
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "open-creation",
+      "from": "reader",
+      "to": "web",
+      "label": "进入业务页",
+      "variant": "emphasis"
+    },
+    {
+      "id": "open-docs",
+      "from": "reader",
+      "to": "docs",
+      "label": "查阅文档"
+    },
+    {
+      "id": "proxy-api",
+      "from": "web",
+      "to": "core",
+      "label": "同源 /api",
+      "variant": "emphasis"
+    },
+    {
+      "id": "persist",
+      "from": "core",
+      "to": "sql",
+      "label": "读写业务记录",
+      "variant": "emphasis"
+    },
+    {
+      "id": "call-provider",
+      "from": "core",
+      "to": "llm",
+      "label": "受控模型调用"
+    },
+    {
+      "id": "search-knowledge",
+      "from": "core",
+      "to": "recall",
+      "label": "拟召回片段"
+    },
+    {
+      "id": "store-assets",
+      "from": "core",
+      "to": "objects",
+      "label": "拟授权读写"
+    },
+    {
+      "id": "run-render",
+      "from": "core",
+      "to": "render",
+      "label": "拟提交审片版本"
+    },
+    {
+      "id": "delegate-question",
+      "from": "core",
+      "to": "pi",
+      "label": "拟用 stdio 委派",
+      "variant": "emphasis"
+    },
+    {
+      "id": "pi-tools-answer",
+      "from": "pi",
+      "to": "core",
+      "label": "查原文／回传出处",
+      "variant": "emphasis"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Go 持有业务状态",
+      "items": [
+        "现有单体包括身份、制作、Agent、学习、社区和交易六个域，共享 PostgreSQL。",
+        "知识问答设计由 Go 核验身份、工作区、资料用途、来源版本和撤回状态，记录运行、引用与实际用量。",
+        "Fumadocs 独立发布工程文档。创作团队可检索的资料由业务知识库维护。"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Pi 的私有执行接口（设计）",
+      "items": [
+        "Go 通过内部执行接口委派问题，拟用标准输入输出与 Node.js 子进程交换消息。对外业务 API 由 Go 提供。",
+        "Pi 调用 Go 的授权检索与原文读取工具，经 Go 的模型适配器生成回答，并向 Go 交付出处。Go 复核来源与权限后返回。",
+        "Earendil 官方项目 https://pi.dev/ 提供 Agent Core。项目拟嵌入 @earendil-works/pi-agent-core，仓库引用定位现有 Go 接入点。"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "知识检索与媒体制作",
+      "items": [
+        "知识侧拟用 Milvus 召回候选，再由 Go 复核可见性。回答引用保留来源、版本与原文位置。",
+        "制作侧拟用 COS 保存授权素材和成片，由 Remotion 按冻结的审片版本合成。"
+      ]
+    }
+  ]
+}

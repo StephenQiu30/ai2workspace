@@ -21,9 +21,24 @@ export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
 
   const MDX = page.data.body;
   const markdownUrl = `/llms.mdx${page.url}.md`;
-  const DocLink = createRelativeLink(source, page, ({ href, ...props }) =>
-    href?.startsWith('/design/') ? <a href={href} {...props} /> : <Link href={href} {...props} />,
-  );
+  const DocLink = createRelativeLink(source, page, ({ href, ...props }) => {
+    if (href?.startsWith('/design/')) {
+      if (props.title === 'Archify' && href.endsWith('.html') && typeof props.children === 'string') {
+        return (
+          <iframe
+            src={href}
+            title={props.children}
+            loading="lazy"
+            allowFullScreen
+            className="block w-full rounded-lg border border-fd-border"
+            height={580}
+          />
+        );
+      }
+      return <a href={href} {...props} />;
+    }
+    return <Link href={href} {...props} />;
+  });
 
   return (
     <DocsPage toc={page.data.toc} full={page.data.full}>
