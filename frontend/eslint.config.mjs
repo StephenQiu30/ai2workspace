@@ -37,6 +37,7 @@ const eslintConfig = defineConfig([
       'src/components/ui/**',
       'src/app/layout.tsx',
       'src/components/media/course_video.tsx',
+      'src/components/media/audio_preview.tsx',
     ],
     rules: {'no-restricted-syntax': ['error', componentElementRule]},
   },
@@ -68,6 +69,18 @@ const eslintConfig = defineConfig([
         {
           ...componentElementRule,
           selector: componentElementRule.selector + ':not([name.name="video"])',
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/components/media/audio_preview.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          ...componentElementRule,
+          selector: componentElementRule.selector + ':not([name.name="audio"])',
         },
       ],
     },

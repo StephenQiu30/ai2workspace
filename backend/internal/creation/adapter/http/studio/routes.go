@@ -12,6 +12,7 @@ func (h *Handler) RegisterRoutes(router gin.IRouter) {
 	root := router.Group("/api/studio/workspaces/:workspaceId", h.authorize)
 	h.registerAssetRoutes(root.Group("", requestTimeout(time.Minute)))
 	workspace := root.Group("", requestTimeout(2*time.Second))
+	h.registerEpisodeRoutes(workspace)
 	h.registerCanonRoutes(workspace)
 	h.registerPolicyRoutes(workspace)
 	workspace.GET("/access", h.access)

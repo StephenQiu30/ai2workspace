@@ -8,6 +8,7 @@ import (
 func (m *Handler) RegisterRoutes(router gin.IRouter) {
 	api := router.Group("/api/assistant")
 	// Governance & Models
+	api.GET("/governance/knowledge-runs", m.questionAudit)
 	api.GET("/governance/summary", m.handleGetGovernanceSummary)
 	api.PATCH("/governance/budget", m.handleUpdateBudgetConfig)
 	api.POST("/governance/pause", m.handlePauseAI)

@@ -25,7 +25,7 @@ var (
 	// ErrInvalidParentPost indicates the parent comment belongs to a different post.
 	ErrInvalidParentPost = errors.New("parent comment does not belong to this post")
 	// ErrInvalidScope indicates an unrecognized post scope.
-	ErrInvalidScope = errors.New("scope must be global or course")
+	ErrInvalidScope = errors.New("scope must be global, course or work")
 	// ErrInvalidTopic indicates an unrecognized topic slug.
 	ErrInvalidTopic = errors.New("invalid topic slug")
 	// ErrInvalidStatus indicates an unsupported post status transition or value.
@@ -44,6 +44,7 @@ type PostScope string
 const (
 	ScopeGlobal PostScope = "global"
 	ScopeCourse PostScope = "course"
+	ScopeWork   PostScope = "work"
 )
 
 // PostStatus defines the lifecycle state of a post or comment.
@@ -77,6 +78,7 @@ type TopicInfo struct {
 type Post struct {
 	ID             string     `json:"id"`
 	Scope          PostScope  `json:"scope"`
+	WorkID         string     `json:"workId,omitempty"`
 	CourseID       string     `json:"courseId,omitempty"`
 	Topic          string     `json:"topic"`
 	AuthorID       string     `json:"authorId"`
@@ -106,6 +108,7 @@ type Comment struct {
 
 // CreatePostInput captures validated parameters for creating a post.
 type CreatePostInput struct {
+	WorkID         string
 	Scope          PostScope
 	CourseID       string
 	Topic          string
@@ -132,6 +135,7 @@ type UpdatePostInput struct {
 
 // ListPostsFilter filters and paginates published posts.
 type ListPostsFilter struct {
+	WorkID   string
 	Scope    PostScope
 	CourseID string
 	Topic    string

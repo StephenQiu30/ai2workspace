@@ -29,7 +29,7 @@ var ErrAssetConflict = errors.New("upload already registered with different meta
 // ErrAssetStorage indicates the private object store has not been configured.
 var ErrAssetStorage = errors.New("asset storage unavailable")
 
-// MaxAssetSize bounds a single pilot image in bytes.
+// MaxAssetSize bounds a single pilot media file in bytes.
 const MaxAssetSize = 10 << 20
 
 // AssetStorage signs scoped uploads and reads the current or a pinned object version.
@@ -83,7 +83,7 @@ func (a *Assets) BeginAssetUpload(ctx context.Context, actor domain.WorkspaceAct
 		return UploadTicket{}, ErrAssetInput
 	}
 	switch file.ContentType {
-	case "image/jpeg", "image/png", "image/webp":
+	case "image/jpeg", "image/png", "image/webp", "audio/wav", "audio/mpeg":
 	default:
 		return UploadTicket{}, ErrAssetInput
 	}
@@ -145,7 +145,7 @@ func (a *Assets) RegisterAsset(ctx context.Context, actor domain.WorkspaceActor,
 	}
 	data := bufio.NewReader(io.LimitReader(object.Body, upload.Size+1))
 	prefix, err := data.Peek(int(min(upload.Size, 512)))
-	if err != nil || !mimetype.Detect(prefix).Is(upload.ContentType) {
+	if err != nil || !assetSignatureMatches(prefix, upload.ContentType) {
 		return domain.AssetVersion{}, ErrAssetObject
 	}
 	hash := sha256.New()
@@ -190,4 +190,10 @@ func (a *Assets) Read(ctx context.Context, actor domain.WorkspaceActor, ipID, ve
 		return domain.AssetObject{}, nil, ErrAssetObject
 	}
 	return ref, object.Body, nil
+}
+
+// Browsers use audio/wav; the signature detector uses the historical x-wav type.
+func assetSignatureMatches(prefix []byte, contentType string) bool {
+	mime := mimetype.Detect(prefix)
+	return mime.Is(contentType) || contentType == "audio/wav" && mime.Is("audio/x-wav")
 }

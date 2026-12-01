@@ -9,6 +9,7 @@ import (
 
 // Handler serves the Agent HTTP API.
 type Handler struct {
+	audit            QuestionAuditStore
 	sessionResolver  SessionResolver
 	usageService     *usageapp.Service
 	knowledgeService *knowledgeapp.Service
@@ -17,8 +18,9 @@ type Handler struct {
 }
 
 // NewHandler connects the Agent services to the HTTP API.
-func NewHandler(resolve SessionResolver, usage *usageapp.Service, knowledge *knowledgeapp.Service, model *providerapi.Client, agent *agentapp.Service) *Handler {
+func NewHandler(resolve SessionResolver, usage *usageapp.Service, knowledge *knowledgeapp.Service, model *providerapi.Client, agent *agentapp.Service, audit QuestionAuditStore) *Handler {
 	return &Handler{
+		audit:            audit,
 		sessionResolver:  resolve,
 		usageService:     usage,
 		knowledgeService: knowledge,

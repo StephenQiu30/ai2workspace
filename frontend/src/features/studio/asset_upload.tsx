@@ -22,10 +22,20 @@ import {
   studioRegisterAsset,
 } from '@/services/generated/api/studio';
 
-function isAssetType(
-  type: string,
-): type is 'image/jpeg' | 'image/png' | 'image/webp' {
-  return type === 'image/jpeg' || type === 'image/png' || type === 'image/webp';
+function assetType(type: string) {
+  switch (type) {
+    case 'audio/x-wav':
+    case 'audio/wave':
+      return 'audio/wav';
+    case 'audio/wav':
+    case 'audio/mpeg':
+    case 'image/jpeg':
+    case 'image/png':
+    case 'image/webp':
+      return type;
+    default:
+      return undefined;
+  }
 }
 
 export function AssetUploadForm({
@@ -52,20 +62,21 @@ export function AssetUploadForm({
     const scope = String(values.get('scope') ?? '').trim();
     setError('');
     setStatus('');
+    const contentType = file instanceof File ? assetType(file.type) : undefined;
     if (
       !(file instanceof File) ||
-      !isAssetType(file.type) ||
+      !contentType ||
       !file.size ||
       file.size > 10 * 1024 * 1024
     ) {
-      setError('请选择 10 MiB 以内的 PNG、JPEG 或 WebP 图片。');
+      setError('请选择 10 MiB 以内的 PNG、JPEG、WebP 图片或 WAV、MP3 音频。');
       return;
     }
     if (!source || !credit || !scope) {
       setError('请填写素材来源、署名和使用范围。');
       return;
     }
-    const contentType = file.type;
+
     start(async () => {
       let sendingFile = false;
       try {
@@ -150,7 +161,7 @@ export function AssetUploadForm({
               id="studio-asset-file"
               name="file"
               type="file"
-              accept="image/png,image/jpeg,image/webp"
+              accept="image/png,image/jpeg,image/webp,audio/wav,audio/x-wav,audio/mpeg"
               required
               aria-describedby="studio-asset-types"
               onChange={() => {
@@ -160,7 +171,7 @@ export function AssetUploadForm({
               }}
             />
             <FieldDescription id="studio-asset-types">
-              PNG、JPEG 或 WebP，最大 10 MiB。
+              PNG、JPEG、WebP、WAV 或 MP3，最大 10 MiB。
             </FieldDescription>
           </Field>
           <Layout className="grid gap-4 sm:grid-cols-2">

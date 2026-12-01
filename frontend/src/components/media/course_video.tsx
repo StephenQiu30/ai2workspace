@@ -1,7 +1,11 @@
-import type {Ref} from 'react';
+import type {ComponentPropsWithRef, Ref} from 'react';
 import {Layout} from '@/components/layout/layout';
 import {Button} from '@/components/ui/button';
 import {Item, ItemActions, ItemTitle} from '@/components/ui/item';
+
+export function VideoPlayer(props: ComponentPropsWithRef<'video'>) {
+  return <video controls preload="metadata" {...props} />;
+}
 
 export function CourseVideo({
   src,
@@ -18,7 +22,7 @@ export function CourseVideo({
 }) {
   return (
     <Layout className="relative size-full">
-      <video
+      <VideoPlayer
         ref={videoRef}
         src={src}
         controls

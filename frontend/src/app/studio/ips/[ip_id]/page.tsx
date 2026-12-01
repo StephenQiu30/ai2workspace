@@ -2,7 +2,10 @@ import type {Metadata} from 'next';
 import Link from 'next/link';
 import {resolveIPRoute} from '@/features/studio/ip_route';
 import {DashboardFrame} from '@/features/studio/dashboard';
+import {KnowledgeQuestions} from '@/features/assistant/knowledge_questions';
+import {KnowledgePanel} from '@/features/studio/knowledge_panel';
 import {IPMembers} from '@/features/studio/ip_controls';
+import {worksHref} from '@/features/studio/work_paths';
 import {ipHref} from '@/features/studio/ip_paths';
 import {StudioReadError} from '@/features/studio/studio_read_error';
 import {Badge} from '@/components/ui/badge';
@@ -67,6 +70,9 @@ export default async function IPPage({
               aria-label="制作资料"
             >
               <Button asChild>
+                <Link href={worksHref(workspaceId, ipId)}>单集作品</Link>
+              </Button>
+              <Button asChild variant="outline">
                 <Link href={ipHref(workspaceId, ipId, 'settings')}>设定库</Link>
               </Button>
               <Button variant="outline" asChild>
@@ -76,6 +82,12 @@ export default async function IPPage({
           </Layout>
         </CardContent>
       </Card>
+      <KnowledgePanel
+        key={workspaceId + ipId}
+        workspaceId={workspaceId}
+        ipId={ipId}
+      />
+      <KnowledgeQuestions workspaceId={workspaceId} ipId={ipId} />
       {owner && (
         <Card>
           <CardHeader>

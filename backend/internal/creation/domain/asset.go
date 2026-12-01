@@ -5,7 +5,7 @@ import "time"
 // AssetFile describes the file chosen by the uploader.
 type AssetFile struct {
 	Title       string `json:"title" binding:"required"`
-	ContentType string `json:"contentType" binding:"required" enums:"image/png,image/jpeg,image/webp"`
+	ContentType string `json:"contentType" binding:"required" enums:"image/png,image/jpeg,image/webp,audio/wav,audio/mpeg"`
 	Size        int64  `json:"size" binding:"required"`
 	SHA256      string `json:"sha256" binding:"required"`
 }

@@ -8,6 +8,7 @@ import (
 
 // CreatePostRequest defines the payload to create a community discussion post.
 type CreatePostRequest struct {
+	WorkID        string `json:"workId,omitempty"`
 	Scope         string `json:"scope" example:"global"`
 	CourseID      string `json:"courseId,omitempty" example:"crs_1001"`
 	Topic         string `json:"topic,omitempty" example:"learning-method"`
@@ -57,6 +58,7 @@ type CommentResponse struct {
 
 // PostResponse represents a serialized post item with public metadata only (never includes Body).
 type PostResponse struct {
+	WorkID         string    `json:"workId,omitempty"`
 	ID             string    `json:"id" example:"post_12345"`
 	Scope          string    `json:"scope" example:"global"`
 	CourseID       string    `json:"courseId,omitempty" example:"crs_1001"`
@@ -73,6 +75,7 @@ type PostResponse struct {
 
 // PostDetailResponse represents a post detail view with protected body and comments gated by accessState.
 type PostDetailResponse struct {
+	WorkID         string            `json:"workId,omitempty"`
 	ID             string            `json:"id" example:"post_12345"`
 	Scope          string            `json:"scope" example:"global"`
 	CourseID       string            `json:"courseId,omitempty" example:"crs_1001"`

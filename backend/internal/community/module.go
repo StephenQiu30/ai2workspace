@@ -28,6 +28,7 @@ import (
 
 // Deps encapsulates injectable stores, authentication resolvers, and runtime flags.
 type Deps struct {
+	WorkPublished       postsapp.WorkPublished
 	PostStore           postsapp.Store
 	InteractionStore    interactionapp.Store
 	ModerationStore     moderationapp.Store
@@ -43,8 +44,9 @@ type Module struct {
 }
 
 // New builds community with PostgreSQL storage and its application dependencies.
-func New(pool *pgxpool.Pool, resolve identity.SessionResolver, checkCourse authhttp.CourseAccessChecker) *Module {
+func New(pool *pgxpool.Pool, resolve identity.SessionResolver, checkCourse authhttp.CourseAccessChecker, workPublished postsapp.WorkPublished) *Module {
 	return NewWithDeps(Deps{
+		WorkPublished:       workPublished,
 		PostStore:           postspg.NewPostgresStore(pool),
 		InteractionStore:    interactionpg.NewPostgresStore(pool),
 		ModerationStore:     moderationpg.NewPostgresStore(pool),
@@ -83,6 +85,7 @@ func NewWithDeps(deps Deps) *Module {
 	if deps.PostStore == nil {
 		deps.PostStore = postsapp.NewMemoryStore()
 	}
+	deps.PostStore = postsapp.WorkThreads{Store: deps.PostStore, Published: deps.WorkPublished}
 	if deps.InteractionStore == nil {
 		deps.InteractionStore = interactionapp.NewMemoryStore()
 	}

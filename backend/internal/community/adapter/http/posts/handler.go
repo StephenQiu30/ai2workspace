@@ -77,7 +77,7 @@ func (h *Handler) CreatePost(c *gin.Context) {
 	if scope == "" {
 		scope = postsdomain.ScopeGlobal
 	}
-	if scope != postsdomain.ScopeGlobal && scope != postsdomain.ScopeCourse {
+	if scope != postsdomain.ScopeGlobal && scope != postsdomain.ScopeCourse && scope != postsdomain.ScopeWork {
 		c.JSON(http.StatusBadRequest, authhttp.ErrorResponse{Error: "invalid_scope", Message: postsdomain.ErrInvalidScope.Error()})
 		return
 	}
@@ -107,6 +107,7 @@ func (h *Handler) CreatePost(c *gin.Context) {
 	// Never derive publicSummary from body; publicSummary must be explicitly maintained.
 	post, err := h.store.CreatePost(c.Request.Context(), postsdomain.CreatePostInput{
 		Scope:          scope,
+		WorkID:         strings.TrimSpace(req.WorkID),
 		CourseID:       courseID,
 		Topic:          req.Topic,
 		AuthorID:       actor.UserID,
@@ -187,6 +188,7 @@ func (h *Handler) GetPost(c *gin.Context) {
 		c.JSON(http.StatusOK, PostDetailResponse{
 			ID:             post.ID,
 			Scope:          string(post.Scope),
+			WorkID:         post.WorkID,
 			CourseID:       post.CourseID,
 			Topic:          post.Topic,
 			AuthorID:       post.AuthorID,
@@ -232,6 +234,7 @@ func (h *Handler) GetPost(c *gin.Context) {
 	c.JSON(http.StatusOK, PostDetailResponse{
 		ID:             post.ID,
 		Scope:          string(post.Scope),
+		WorkID:         post.WorkID,
 		CourseID:       post.CourseID,
 		Topic:          post.Topic,
 		AuthorID:       post.AuthorID,
@@ -344,7 +347,8 @@ func (h *Handler) DeletePost(c *gin.Context) {
 // @Summary List community posts
 // @Tags Community
 // @Produce json
-// @Param scope query string false "Scope: global (default) or course"
+// @Param scope query string false "Scope: global (default), course or work"
+// @Param workId query string false "Published work ID when scope=work"
 // @Param courseId query string false "Course ID (required when scope=course)"
 // @Param topic query string false "Topic slug filter"
 // @Param page query int false "Page number (default 1)"
@@ -360,7 +364,7 @@ func (h *Handler) ListPosts(c *gin.Context) {
 	if scopeStr != "" {
 		scope = postsdomain.PostScope(scopeStr)
 	}
-	if scope != postsdomain.ScopeGlobal && scope != postsdomain.ScopeCourse {
+	if scope != postsdomain.ScopeGlobal && scope != postsdomain.ScopeCourse && scope != postsdomain.ScopeWork {
 		c.JSON(http.StatusBadRequest, authhttp.ErrorResponse{Error: "invalid_scope", Message: postsdomain.ErrInvalidScope.Error()})
 		return
 	}
@@ -403,6 +407,7 @@ func (h *Handler) ListPosts(c *gin.Context) {
 
 	items, total, err := h.store.ListPosts(c.Request.Context(), postsdomain.ListPostsFilter{
 		Scope:    scope,
+		WorkID:   strings.TrimSpace(c.Query("workId")),
 		CourseID: courseID,
 		Topic:    topic,
 		Page:     page,
@@ -653,6 +658,7 @@ func postToResponse(p *postsdomain.Post) PostResponse {
 	return PostResponse{
 		ID:             p.ID,
 		Scope:          string(p.Scope),
+		WorkID:         p.WorkID,
 		CourseID:       p.CourseID,
 		Topic:          p.Topic,
 		AuthorID:       p.AuthorID,

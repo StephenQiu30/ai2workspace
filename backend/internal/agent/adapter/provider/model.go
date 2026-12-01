@@ -221,19 +221,21 @@ func (c *Client) UpdateModel(ctx context.Context, providerID, modelID string, up
 }
 
 type chatCompletionRequest struct {
-	Model       string                        `json:"model"`
-	Messages    []providerdomain.ModelMessage `json:"messages"`
-	MaxTokens   int                           `json:"max_tokens,omitempty"`
-	Temperature float64                       `json:"temperature,omitempty"`
-	Stream      bool                          `json:"stream"`
+	Tools       []providerdomain.ToolDefinition `json:"tools,omitempty"`
+	Model       string                          `json:"model"`
+	Messages    []providerdomain.ModelMessage   `json:"messages"`
+	MaxTokens   int                             `json:"max_tokens,omitempty"`
+	Temperature float64                         `json:"temperature,omitempty"`
+	Stream      bool                            `json:"stream"`
 }
 
 type chatCompletionResponse struct {
 	ID      string `json:"id"`
 	Choices []struct {
 		Message struct {
-			Role    string `json:"role"`
-			Content string `json:"content"`
+			ToolCalls []providerdomain.ToolCall `json:"tool_calls"`
+			Role      string                    `json:"role"`
+			Content   string                    `json:"content"`
 		} `json:"message"`
 		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
@@ -282,6 +284,9 @@ func (c *Client) Generate(ctx context.Context, req *providerdomain.GenerateReque
 		return nil, fmt.Errorf("%w: provider=%s model=%s", providerdomain.ErrProviderNotConfigured, req.ProviderID, req.ModelID)
 	}
 
+	if len(req.Tools) > 0 && len(req.Messages) > 0 {
+		return c.simulateKnowledge(info, req), nil
+	}
 	return c.simulateGenerate(ctx, info, req)
 }
 
@@ -301,6 +306,7 @@ func (c *Client) callChatCompletionsHTTP(
 
 	payload := chatCompletionRequest{
 		Model:       req.ModelID,
+		Tools:       req.Tools,
 		Messages:    req.Messages,
 		MaxTokens:   maxTokens,
 		Temperature: req.Temperature,
@@ -350,12 +356,14 @@ func (c *Client) callChatCompletionsHTTP(
 	}
 
 	content := strings.TrimSpace(parsed.Choices[0].Message.Content)
-	if content == "" {
+	if content == "" && len(parsed.Choices[0].Message.ToolCalls) == 0 {
 		return nil, fmt.Errorf("%w: provider returned empty content", providerdomain.ErrModelGenerationFailed)
 	}
 
 	out := &providerdomain.GenerateResponse{
 		Content:           content,
+		ToolCalls:         parsed.Choices[0].Message.ToolCalls,
+		FinishReason:      parsed.Choices[0].FinishReason,
 		ProviderRequestID: parsed.ID,
 		PriceVersion:      info.PriceVersion,
 		Simulated:         false,

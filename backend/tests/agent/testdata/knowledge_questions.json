@@ -1,0 +1,5 @@
+[
+  {"question":"阿澜别名","state":"answered","version":"character-1","quote":"澜舟","calls":3},
+  {"question":"没有资料的北极熊","state":"insufficient","calls":2},
+  {"question":"虚构引用：阿澜别名","state":"invalid_answer","calls":3}
+]

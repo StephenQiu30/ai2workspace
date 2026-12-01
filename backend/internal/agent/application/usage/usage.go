@@ -272,8 +272,16 @@ func (s *Service) EstimateAnswerReserveCents(
 // Reserve atomically checks pause, concurrency, daily limits, confirmed+reserved+unknown budgets, and rate limits.
 // Rate limit quota is ONLY consumed if all preceding admission checks succeed.
 func (s *Service) Reserve(ctx context.Context, userID string, purpose usagedomain.ReservationPurpose, estimatedCents int) (*usagedomain.Reservation, error) {
+	return s.ReserveNamed(ctx, "", userID, purpose, estimatedCents)
+}
+
+// ReserveNamed ties a durable operation to its hold even across a process restart.
+func (s *Service) ReserveNamed(ctx context.Context, resID, userID string, purpose usagedomain.ReservationPurpose, estimatedCents int) (*usagedomain.Reservation, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if _, exists := s.reservations[resID]; exists {
+		return nil, usagedomain.ErrInvalidReservation
+	}
 
 	cfg := s.config
 	if cfg.Paused {
@@ -351,8 +359,9 @@ func (s *Service) Reserve(ctx context.Context, userID string, purpose usagedomai
 		}
 	}
 
-	seq := s.seq.Add(1)
-	resID := fmt.Sprintf("res_%d_%d", now.UnixNano(), seq)
+	if resID == "" {
+		resID = fmt.Sprintf("res_%d_%d", now.UnixNano(), s.seq.Add(1))
+	}
 	reservation := &usagedomain.Reservation{
 		ID:            resID,
 		UserID:        userID,
@@ -444,6 +453,47 @@ func (s *Service) SettleDetailed(ctx context.Context, req usagedomain.SettleRequ
 	month := res.PeriodMonth
 	userKey := fmt.Sprintf("%s:%s", res.UserID, day)
 
+	updated := *res
+	res = &updated
+	res.ActualCents = totalActualCents
+	res.UnknownCents = unknownCents
+	res.UpdatedAt = now
+
+	var recItem *usagedomain.ReconciliationItem
+	if unknownCents > 0 {
+		dueAt := now.Add(24 * time.Hour)
+		res.State = usagedomain.StatePendingReconciliation
+		res.ReconcileDueAt = &dueAt
+
+		recID := fmt.Sprintf("rec_%d_%d", now.UnixNano(), s.seq.Add(1))
+		recItem = &usagedomain.ReconciliationItem{
+			ID:            recID,
+			ReservationID: res.ID,
+			UserID:        res.UserID,
+			Purpose:       res.Purpose,
+			PeriodDay:     day,
+			PeriodMonth:   month,
+			UnknownCents:  unknownCents,
+			State:         usagedomain.ReconciliationPending,
+			Reason:        req.UnknownReason,
+			DueAt:         dueAt,
+			CreatedAt:     now,
+			UpdatedAt:     now,
+		}
+	} else if totalActualCents == 0 && !req.CountSuccess {
+		res.State = usagedomain.StateReleased
+	} else if totalActualCents > res.ReservedCents {
+		res.State = usagedomain.StateOverrun
+	} else {
+		res.State = usagedomain.StateSettled
+	}
+
+	if s.store != nil {
+		if err := s.store.PersistSettlement(ctx, res, req.Steps, recItem); err != nil {
+			return nil, err
+		}
+	}
+	s.reservations[res.ID] = res
 	// Release the original in-flight reserved hold from the original admission period.
 	s.platformDailyReserved[day] = maxZero(s.platformDailyReserved[day] - res.ReservedCents)
 	s.platformMonthlyReserved[month] = maxZero(s.platformMonthlyReserved[month] - res.ReservedCents)
@@ -470,16 +520,7 @@ func (s *Service) SettleDetailed(ctx context.Context, req usagedomain.SettleRequ
 		}
 	}
 
-	res.ActualCents = totalActualCents
-	res.UnknownCents = unknownCents
-	res.UpdatedAt = now
-
-	var recItem *usagedomain.ReconciliationItem
-	if unknownCents > 0 {
-		dueAt := now.Add(24 * time.Hour)
-		res.State = usagedomain.StatePendingReconciliation
-		res.ReconcileDueAt = &dueAt
-
+	if recItem != nil {
 		s.platformUnknownCents += unknownCents
 		if res.Purpose == usagedomain.PurposeAgentChat {
 			s.userUnknownCents[res.UserID] += unknownCents
@@ -487,38 +528,9 @@ func (s *Service) SettleDetailed(ctx context.Context, req usagedomain.SettleRequ
 			s.bgUnknownCents += unknownCents
 		}
 
-		recID := fmt.Sprintf("rec_%d_%d", now.UnixNano(), s.seq.Add(1))
-		recItem = &usagedomain.ReconciliationItem{
-			ID:            recID,
-			ReservationID: res.ID,
-			UserID:        res.UserID,
-			Purpose:       res.Purpose,
-			PeriodDay:     day,
-			PeriodMonth:   month,
-			UnknownCents:  unknownCents,
-			State:         usagedomain.ReconciliationPending,
-			Reason:        req.UnknownReason,
-			DueAt:         dueAt,
-			CreatedAt:     now,
-			UpdatedAt:     now,
-		}
-		s.reconciliations[recID] = recItem
-	} else if totalActualCents == 0 && !req.CountSuccess {
-		res.State = usagedomain.StateReleased
-	} else if totalActualCents > res.ReservedCents {
-		res.State = usagedomain.StateOverrun
-	} else {
-		res.State = usagedomain.StateSettled
+		s.reconciliations[recItem.ID] = recItem
 	}
-
 	s.steps[res.ID] = append([]usagedomain.SettlementStep(nil), req.Steps...)
-
-	if s.store != nil {
-		if err := s.store.PersistSettlement(ctx, res, req.Steps, recItem); err != nil {
-			return nil, err
-		}
-	}
-
 	resCopy := *res
 	return &resCopy, nil
 }
@@ -578,6 +590,31 @@ func (s *Service) ResolveReconciliation(ctx context.Context, reconciliationID st
 
 	now := s.nowFunc().UTC()
 
+	updated := *item
+	updated.ResolvedCents = resolvedCents
+	updated.ResolutionNote = note
+	updated.State = usagedomain.ReconciliationResolved
+	updated.ResolvedAt = &now
+	updated.UpdatedAt = now
+	original := s.reservations[item.ReservationID]
+	if original == nil {
+		return nil, usagedomain.ErrReservationNotFound
+	}
+	res := *original
+	res.ActualCents += resolvedCents
+	res.UnknownCents = 0
+	res.UpdatedAt = now
+	res.State = usagedomain.StateSettled
+	if res.ActualCents > res.ReservedCents {
+		res.State = usagedomain.StateOverrun
+	}
+	if s.store != nil {
+		if err := s.store.Resolve(ctx, &res, &updated); err != nil {
+			return nil, err
+		}
+	}
+	s.reservations[res.ID] = &res
+	s.reconciliations[item.ID] = &updated
 	// Release unknown risk hold
 	s.platformUnknownCents = maxZero(s.platformUnknownCents - item.UnknownCents)
 	if item.Purpose == usagedomain.PurposeAgentChat {
@@ -598,34 +635,8 @@ func (s *Service) ResolveReconciliation(ctx context.Context, reconciliationID st
 		}
 	}
 
-	if res, ok := s.reservations[item.ReservationID]; ok {
-		res.ActualCents += resolvedCents
-		res.UnknownCents = 0
-		res.UpdatedAt = now
-		if res.ActualCents > res.ReservedCents {
-			res.State = usagedomain.StateOverrun
-		} else {
-			res.State = usagedomain.StateSettled
-		}
-		if s.store != nil {
-			_ = s.store.UpdateReservation(ctx, res)
-		}
-	}
+	return &updated, nil
 
-	item.ResolvedCents = resolvedCents
-	item.ResolutionNote = note
-	item.State = usagedomain.ReconciliationResolved
-	item.ResolvedAt = &now
-	item.UpdatedAt = now
-
-	if s.store != nil {
-		if err := s.store.UpdateReconciliation(ctx, item); err != nil {
-			return nil, err
-		}
-	}
-
-	cp := *item
-	return &cp, nil
 }
 
 // GetSummary returns usage statistics for a user; when includePlatform is true (admin), full platform metrics & 80% alerts are included.

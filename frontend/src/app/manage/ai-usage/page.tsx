@@ -1,6 +1,7 @@
 import {Layout} from '@/components/layout/layout';
 import type {Metadata} from 'next';
 import {ManageNav} from '@/components/layout/manage_nav';
+import {QuestionAudit} from '@/features/assistant/question_audit';
 import {AiUsageView} from '@/features/assistant/ai_usage_view';
 import {ManageAccessGuard} from '@/features/assistant/manage_access_guard';
 import {isAdmin} from '@/lib/auth/roles';
@@ -73,6 +74,7 @@ export default async function AiUsageManagePage() {
   return (
     <Layout as="section" className="w-full">
       <ManageNav user={user} />
+      <QuestionAudit />
       <AiUsageView
         initialSummary={initialSummary}
         initialModels={initialModels}

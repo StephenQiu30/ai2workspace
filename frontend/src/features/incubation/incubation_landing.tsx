@@ -1,3 +1,7 @@
+import {
+  publishedIPPath,
+  publishedWorkPath,
+} from '@/features/incubation/public_paths';
 import Link from 'next/link';
 import Image from 'next/image';
 import {ChevronRightIcon} from 'lucide-react';
@@ -7,7 +11,8 @@ import {Button} from '@/components/ui/button';
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
 import {concept} from './concept';
 
-export function IncubationLanding() {
+export function IncubationLanding({featured}: {featured?: Api.Release}) {
+  const workHref = featured ? publishedWorkPath(featured.workId) : undefined;
   return (
     <Layout data-full-width className="bg-card">
       <Layout
@@ -42,12 +47,15 @@ export function IncubationLanding() {
               className="mt-1 flex-wrap items-center gap-4 lg:mt-3"
             >
               <Button size="lg" asChild>
-                <Layout as="a" href="#works">
-                  了解首发 IP
+                <Layout as="a" href={workHref ?? '#works'}>
+                  {featured ? '观看' + featured.title : '了解首发 IP'}
                 </Layout>
               </Button>
               <Button size="lg" variant="link" className="px-0" asChild>
-                <Layout as="a" href="#production">
+                <Layout
+                  as="a"
+                  href={workHref ? workHref + '#breakdown' : '#production'}
+                >
                   看制作拆解
                   <ChevronRightIcon data-icon="inline-end" aria-hidden />
                 </Layout>
@@ -81,7 +89,7 @@ export function IncubationLanding() {
       >
         <Layout flow="stack" className="items-start gap-4 lg:gap-7">
           <Text as="p" className="text-sm font-semibold text-primary">
-            首发原创 IP
+            {featured ? '已发布作品' : '首发原创 IP'}
           </Text>
           <Heading
             id="works"
@@ -89,13 +97,13 @@ export function IncubationLanding() {
             tabIndex={-1}
             className="text-4xl/none font-bold lg:text-[3.625rem]/tight"
           >
-            {concept.title}
+            {featured?.ipName || featured?.title || concept.title}
           </Heading>
           <Text
             as="p"
             className="max-w-[22em] text-base leading-relaxed lg:text-xl"
           >
-            {concept.synopsis}
+            {featured?.intro ?? concept.synopsis}
           </Text>
         </Layout>
 
@@ -105,17 +113,29 @@ export function IncubationLanding() {
         >
           <CardHeader>
             <CardTitle as="h3" size="section">
-              样片准备中
+              {featured ? featured.title : '样片准备中'}
             </CardTitle>
           </CardHeader>
           <CardContent className="text-sm leading-relaxed text-muted-foreground lg:text-base">
-            正式样片开放后，可从此处观看。
+            {workHref ? (
+              <Link className="text-primary underline" href={workHref}>
+                观看正式成片
+              </Link>
+            ) : (
+              '正式样片开放后，可从此处观看。'
+            )}
           </CardContent>
         </Card>
 
         <Layout className="lg:col-start-1 lg:row-start-2">
           <Button variant="outline" size="lg" asChild>
-            <Link href={concept.href}>查看 IP 档案</Link>
+            <Link
+              href={
+                featured ? publishedIPPath(featured.publicIpId) : concept.href
+              }
+            >
+              {featured ? '查看 IP 专页' : '查看 IP 档案'}
+            </Link>
           </Button>
         </Layout>
       </Layout>
@@ -196,11 +216,24 @@ export function IncubationLanding() {
           as="p"
           className="text-base leading-relaxed text-muted-foreground lg:text-lg"
         >
-          授权题目开放后，可以先阅读规则，再提交自己的分镜。
+          {featured
+            ? '进入作品讨论，或查看作品的二创规则。'
+            : '授权题目开放后，可以先阅读规则，再提交自己的分镜。'}
         </Text>
-        <Text as="p" className="text-sm text-muted-foreground">
-          共创题目尚未开放
-        </Text>
+        {workHref ? (
+          <Layout flow="row" className="flex-wrap gap-3">
+            <Button asChild variant="outline">
+              <Link href={workHref + '/discussion'}>作品讨论</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href={workHref + '/remixes'}>作品二创</Link>
+            </Button>
+          </Layout>
+        ) : (
+          <Text as="p" className="text-sm text-muted-foreground">
+            共创题目尚未开放
+          </Text>
+        )}
       </Layout>
     </Layout>
   );

@@ -1,3 +1,4 @@
+import {KnowledgeSources} from '@/features/studio/knowledge_sources';
 import type {Metadata} from 'next';
 import Link from 'next/link';
 import {notFound} from 'next/navigation';
@@ -140,6 +141,12 @@ export default async function SettingsPage({
         )}
       </Layout>
       <SettingsPanel data={data} location={location} />
+      {data.kind === 'settings' && data.detail.project.role === 'owner' && (
+        <KnowledgeSources
+          key={location.workspaceId + location.ipId}
+          {...location}
+        />
+      )}
     </DashboardFrame>
   );
 }

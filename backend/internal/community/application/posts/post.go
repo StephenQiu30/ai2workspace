@@ -140,14 +140,18 @@ func ValidateCreatePostInput(input *postsdomain.CreatePostInput) error {
 	if input.Scope == "" {
 		input.Scope = postsdomain.ScopeGlobal
 	}
-	if input.Scope != postsdomain.ScopeGlobal && input.Scope != postsdomain.ScopeCourse {
+	if input.Scope != postsdomain.ScopeGlobal && input.Scope != postsdomain.ScopeCourse && input.Scope != postsdomain.ScopeWork {
 		return postsdomain.ErrInvalidScope
 	}
 	input.CourseID = strings.TrimSpace(input.CourseID)
 	if input.Scope == postsdomain.ScopeCourse && input.CourseID == "" {
 		return postsdomain.ErrCourseIDRequired
 	}
-	if input.Scope == postsdomain.ScopeGlobal {
+	input.WorkID = strings.TrimSpace(input.WorkID)
+	if (input.Scope == postsdomain.ScopeWork) != (input.WorkID != "") {
+		return postsdomain.ErrInvalidScope
+	}
+	if input.Scope != postsdomain.ScopeCourse {
 		input.CourseID = ""
 	}
 	topic, err := NormalizeTopic(input.Topic)
@@ -196,6 +200,7 @@ func (s *MemoryStore) CreatePost(ctx context.Context, input postsdomain.CreatePo
 	p := &postsdomain.Post{
 		ID:             postID,
 		Scope:          input.Scope,
+		WorkID:         input.WorkID,
 		CourseID:       input.CourseID,
 		Topic:          input.Topic,
 		AuthorID:       input.AuthorID,
@@ -334,7 +339,7 @@ func (s *MemoryStore) ListPosts(ctx context.Context, filter postsdomain.ListPost
 	if filter.Scope == "" {
 		filter.Scope = postsdomain.ScopeGlobal
 	}
-	if filter.Scope != postsdomain.ScopeGlobal && filter.Scope != postsdomain.ScopeCourse {
+	if filter.Scope != postsdomain.ScopeGlobal && filter.Scope != postsdomain.ScopeCourse && filter.Scope != postsdomain.ScopeWork {
 		return nil, 0, postsdomain.ErrInvalidScope
 	}
 	if filter.Topic != "" {
@@ -358,6 +363,9 @@ func (s *MemoryStore) ListPosts(ctx context.Context, filter postsdomain.ListPost
 			continue
 		}
 		if p.Scope != filter.Scope {
+			continue
+		}
+		if filter.Scope == postsdomain.ScopeWork && p.WorkID != filter.WorkID {
 			continue
 		}
 		if filter.Scope == postsdomain.ScopeCourse && p.CourseID != filter.CourseID {

@@ -3,6 +3,7 @@ package usage
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	usageapp "github.com/StephenQiu30/ai2workspace/backend/internal/agent/application/usage"
 	usagedomain "github.com/StephenQiu30/ai2workspace/backend/internal/agent/domain/usage"
@@ -127,14 +128,36 @@ func (st *Store) InsertReservation(ctx context.Context, r *usagedomain.Reservati
 	return err
 }
 
-func (st *Store) UpdateReservation(ctx context.Context, r *usagedomain.Reservation) error {
-	_, err := st.pool.Exec(ctx, `
-		UPDATE ai_budget_reservations
-		SET actual_cents = $2, unknown_cents = $3, state = $4, reconcile_due_at = $5, updated_at = $6
-		WHERE id = $1`,
-		r.ID, r.ActualCents, r.UnknownCents, r.State, r.ReconcileDueAt, r.UpdatedAt,
-	)
-	return err
+// Resolve commits the receipt and the released risk hold together. Only one
+// dispatched Pi attempt can be unknown: its run stops before another dispatch.
+func (st *Store) Resolve(ctx context.Context, r *usagedomain.Reservation, item *usagedomain.ReconciliationItem) error {
+	tx, err := st.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	tag, err := tx.Exec(ctx, `UPDATE ai_budget_reconciliations SET resolved_cents=$2,state=$3,resolution_note=$4,resolved_at=$5,updated_at=$5 WHERE id=$1 AND state!='resolved'`, item.ID, item.ResolvedCents, item.State, item.ResolutionNote, item.UpdatedAt)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return usagedomain.ErrReconciliationResolved
+	}
+	_, err = tx.Exec(ctx, `UPDATE ai_budget_reservations SET actual_cents=$2,unknown_cents=0,state=$3,updated_at=$4 WHERE id=$1`, r.ID, r.ActualCents, r.State, r.UpdatedAt)
+	if err != nil {
+		return err
+	}
+	if runID, ok := strings.CutPrefix(r.ID, "pi_"); ok {
+		_, err = tx.Exec(ctx, `UPDATE knowledge_model_attempts SET state='known',cost_cents=$2 WHERE run_id=$1 AND state IN ('unknown','sent')`, runID, item.ResolvedCents)
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `UPDATE knowledge_question_runs SET state='usage_reconciled' WHERE id=$1 AND state='usage_pending'`, runID)
+		if err != nil {
+			return err
+		}
+	}
+	return tx.Commit(ctx)
 }
 
 func (st *Store) PersistSettlement(ctx context.Context, r *usagedomain.Reservation, steps []usagedomain.SettlementStep, rec *usagedomain.ReconciliationItem) error {
@@ -144,13 +167,18 @@ func (st *Store) PersistSettlement(ctx context.Context, r *usagedomain.Reservati
 	}
 	defer tx.Rollback(ctx)
 
-	if _, err := tx.Exec(ctx, `
+	tag, err := tx.Exec(ctx, `
 		UPDATE ai_budget_reservations
 		SET actual_cents = $2, unknown_cents = $3, state = $4, reconcile_due_at = $5, updated_at = $6
-		WHERE id = $1`,
+		WHERE id = $1 AND state='reserved'`,
 		r.ID, r.ActualCents, r.UnknownCents, r.State, r.ReconcileDueAt, r.UpdatedAt,
-	); err != nil {
+	)
+	if err != nil {
 		return err
+	}
+
+	if tag.RowsAffected() != 1 {
+		return usagedomain.ErrInvalidReservation
 	}
 
 	for idx, step := range steps {

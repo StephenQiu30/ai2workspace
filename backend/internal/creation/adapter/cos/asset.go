@@ -4,6 +4,8 @@ package cos
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -53,6 +55,38 @@ func (s *Storage) Open(ctx context.Context, key, version string) (application.St
 			return application.StoredAsset{}, application.ErrAssetObject
 		}
 		return application.StoredAsset{}, err
+	}
+	return application.StoredAsset{Version: resp.Header.Get("x-cos-version-id"), ContentType: resp.Header.Get("Content-Type"), Size: resp.ContentLength, Body: resp.Body}, nil
+}
+
+// SaveArtifact uploads a private MP4 into the same versioned bucket.
+func (s *Storage) SaveArtifact(ctx context.Context, key string, body io.Reader, size int64) (string, error) {
+	opts := &cossdk.ObjectPutOptions{ObjectPutHeaderOptions: &cossdk.ObjectPutHeaderOptions{ContentType: "video/mp4", ContentLength: size}, ACLHeaderOptions: &cossdk.ACLHeaderOptions{XCosACL: "private"}}
+	resp, err := s.client.Object.Put(ctx, key, body, opts)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	version := resp.Header.Get("x-cos-version-id")
+	if version == "" || version == "null" {
+		return "", application.ErrAssetObject
+	}
+	return version, nil
+}
+
+// OpenRange accepts only the exact partial representation from the pinned version.
+func (s *Storage) OpenRange(ctx context.Context, ref domain.AssetObject, span application.ByteRange) (application.StoredAsset, error) {
+	opt := &cossdk.ObjectGetOptions{Range: fmt.Sprintf("bytes=%d-%d", span.First, span.Last)}
+	resp, err := s.client.Object.Get(ctx, ref.Key, opt, ref.Version)
+	if err != nil {
+		if cossdk.IsNotFoundError(err) {
+			return application.StoredAsset{}, application.ErrAssetObject
+		}
+		return application.StoredAsset{}, err
+	}
+	if resp.StatusCode != http.StatusPartialContent || resp.Header.Get("Content-Range") != span.ContentRange(ref.Size) {
+		resp.Body.Close()
+		return application.StoredAsset{}, application.ErrAssetObject
 	}
 	return application.StoredAsset{Version: resp.Header.Get("x-cos-version-id"), ContentType: resp.Header.Get("Content-Type"), Size: resp.ContentLength, Body: resp.Body}, nil
 }

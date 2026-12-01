@@ -20,11 +20,12 @@ type Handler struct {
 	canons    *application.Canons
 	assets    *application.Assets
 	policy    *application.AssetPolicy
+	episodes  *application.Episodes
 }
 
 // NewHandler connects studio routes to their use cases.
-func NewHandler(workspace *application.Access, projects *application.Projects, canons *application.Canons, assets *application.Assets, policy *application.AssetPolicy) *Handler {
-	return &Handler{workspace: workspace, projects: projects, canons: canons, assets: assets, policy: policy}
+func NewHandler(workspace *application.Access, projects *application.Projects, canons *application.Canons, assets *application.Assets, policy *application.AssetPolicy, episodes *application.Episodes) *Handler {
+	return &Handler{workspace: workspace, projects: projects, canons: canons, assets: assets, policy: policy, episodes: episodes}
 }
 
 // access returns the authenticated user's role for the requested workspace.
@@ -72,6 +73,12 @@ func writeError(c *gin.Context, err error) {
 		status, code = http.StatusUnauthorized, "authentication_required"
 	case errors.Is(err, identity.ErrInactiveAccount), errors.Is(err, domain.ErrMembershipNotFound):
 		status, code = http.StatusForbidden, "workspace_access_denied"
+	case errors.Is(err, domain.ErrWorkNotFound):
+		status, code = http.StatusNotFound, "production_record_not_found"
+	case errors.Is(err, domain.ErrWorkConflict):
+		status, code = http.StatusConflict, "production_version_conflict"
+	case errors.Is(err, domain.ErrWorkInput):
+		status, code = http.StatusBadRequest, "invalid_production_input"
 	case errors.Is(err, domain.ErrCanonNotFound):
 		status, code = http.StatusNotFound, "canon_not_found"
 	case errors.Is(err, domain.ErrCanonConflict):

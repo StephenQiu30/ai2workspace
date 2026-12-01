@@ -13,6 +13,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import {Item, ItemContent, ItemGroup, ItemTitle} from '@/components/ui/item';
+import {KnowledgeSources} from '@/features/studio/knowledge_sources';
 import {AssetActions} from '@/features/studio/asset_actions';
 import {AssetPolicyControls} from '@/features/studio/asset_policy';
 import {AssetUploadForm} from '@/features/studio/asset_upload';
@@ -163,6 +164,9 @@ export default async function AssetsPage({
           )}
         </CardContent>
       </Card>
+      {project.project.role === 'owner' && (
+        <KnowledgeSources key={workspaceId + ipId} {...scope} />
+      )}
       {asset ? (
         <>
           <Card>

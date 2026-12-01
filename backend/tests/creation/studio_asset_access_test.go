@@ -34,6 +34,8 @@ type testAssetObject struct {
 }
 
 type testAssetBucket struct {
+	ranges  []application.ByteRange
+	reads   int
 	mu      sync.Mutex
 	objects map[string][]testAssetObject
 }
@@ -51,6 +53,7 @@ func (b *testAssetBucket) put(key, version, mediaType string, data []byte) {
 func (b *testAssetBucket) Open(_ context.Context, key, version string) (application.StoredAsset, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	b.reads++
 	versions := b.objects[key]
 	for i := len(versions) - 1; i >= 0; i-- {
 		obj := versions[i]

@@ -1,9 +1,16 @@
 .PHONY: generate check build run init-db
+PI_RUNTIME := internal/agent/adapter/pi/runtime
+RENDER_RUNTIME := internal/creation/adapter/remotion/runtime
+RUNTIME_DEPS := $(addsuffix /node_modules/.package-lock.json,$(PI_RUNTIME) $(RENDER_RUNTIME))
 
 generate:
 	go generate ./cmd/ai2workspace
 
-check: generate
+$(RUNTIME_DEPS): %/node_modules/.package-lock.json: %/package-lock.json %/package.json
+	cd $* && npm ci --ignore-scripts --no-audit
+
+check: generate $(RUNTIME_DEPS)
+	cd $(PI_RUNTIME) && npm run check
 	test -z "$$(gofmt -l cmd internal tests)"
 	go vet ./...
 	go test -race ./...
@@ -11,7 +18,7 @@ check: generate
 build: generate
 	go build ./...
 
-run: generate
+run: generate $(RUNTIME_DEPS)
 	go run ./cmd/ai2workspace
 
 init-db:

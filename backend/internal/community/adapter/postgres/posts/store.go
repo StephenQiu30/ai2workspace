@@ -54,17 +54,17 @@ func (s *PostgresStore) CreatePost(ctx context.Context, input postsdomain.Create
 	var scopeStr, statusStr string
 	err := s.pool.QueryRow(ctx, `
 		INSERT INTO posts (
-			id, scope, course_id, topic, author_id, author_nickname,
+			id, scope, course_id, work_id, topic, author_id, author_nickname,
 			title, public_summary, body, status, version, request_id, created_at, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 1, $11, $12, $12)
+		) VALUES ($1, $2, $3, $13, $4, $5, $6, $7, $8, $9, $10, 1, $11, $12, $12)
 		ON CONFLICT (author_id, request_id) WHERE request_id IS NOT NULL AND request_id <> ''
 		DO UPDATE SET updated_at = posts.updated_at
-		RETURNING id, scope, course_id, topic, author_id, author_nickname,
+		RETURNING id, scope, course_id, work_id, topic, author_id, author_nickname,
 		          title, public_summary, body, status, version, created_at, updated_at
 	`, postID, string(input.Scope), input.CourseID, input.Topic, input.AuthorID, input.AuthorNickname,
-		input.Title, input.PublicSummary, input.Body, string(input.Status), nullableString(reqID), now,
+		input.Title, input.PublicSummary, input.Body, string(input.Status), nullableString(reqID), now, input.WorkID,
 	).Scan(
-		&p.ID, &scopeStr, &p.CourseID, &p.Topic, &p.AuthorID, &p.AuthorNickname,
+		&p.ID, &scopeStr, &p.CourseID, &p.WorkID, &p.Topic, &p.AuthorID, &p.AuthorNickname,
 		&p.Title, &p.PublicSummary, &p.Body, &statusStr, &p.Version, &p.CreatedAt, &p.UpdatedAt,
 	)
 	if err != nil {
@@ -79,12 +79,12 @@ func (s *PostgresStore) getPostByRequestID(ctx context.Context, authorID, reques
 	var p postsdomain.Post
 	var scopeStr, statusStr string
 	err := s.pool.QueryRow(ctx, `
-		SELECT id, scope, course_id, topic, author_id, author_nickname,
+		SELECT id, scope, course_id, work_id, topic, author_id, author_nickname,
 		       title, public_summary, body, status, version, created_at, updated_at
 		FROM posts
 		WHERE author_id = $1 AND request_id = $2
 	`, authorID, requestID).Scan(
-		&p.ID, &scopeStr, &p.CourseID, &p.Topic, &p.AuthorID, &p.AuthorNickname,
+		&p.ID, &scopeStr, &p.CourseID, &p.WorkID, &p.Topic, &p.AuthorID, &p.AuthorNickname,
 		&p.Title, &p.PublicSummary, &p.Body, &statusStr, &p.Version, &p.CreatedAt, &p.UpdatedAt,
 	)
 	if err != nil {
@@ -100,12 +100,12 @@ func (s *PostgresStore) GetPost(ctx context.Context, postID string) (*postsdomai
 	var p postsdomain.Post
 	var scopeStr, statusStr string
 	err := s.pool.QueryRow(ctx, `
-		SELECT id, scope, course_id, topic, author_id, author_nickname,
+		SELECT id, scope, course_id, work_id, topic, author_id, author_nickname,
 		       title, public_summary, body, status, version, created_at, updated_at
 		FROM posts
 		WHERE id = $1
 	`, postID).Scan(
-		&p.ID, &scopeStr, &p.CourseID, &p.Topic, &p.AuthorID, &p.AuthorNickname,
+		&p.ID, &scopeStr, &p.CourseID, &p.WorkID, &p.Topic, &p.AuthorID, &p.AuthorNickname,
 		&p.Title, &p.PublicSummary, &p.Body, &statusStr, &p.Version, &p.CreatedAt, &p.UpdatedAt,
 	)
 	if err != nil {
@@ -173,12 +173,12 @@ func (s *PostgresStore) UpdatePost(ctx context.Context, input postsdomain.Update
 		SET title = $1, public_summary = $2, body = $3, topic = $4, status = $5,
 		    version = version + 1, updated_at = $6
 		WHERE id = $7 AND author_id = $8 AND version = $9 AND status IN ('draft', 'published')
-		RETURNING id, scope, course_id, topic, author_id, author_nickname,
+		RETURNING id, scope, course_id, work_id, topic, author_id, author_nickname,
 		          title, public_summary, body, status, version, created_at, updated_at
 	`, input.Title, input.PublicSummary, input.Body, nextTopic, string(nextStatus), now,
 		input.PostID, input.AuthorID, input.ExpectedVersion,
 	).Scan(
-		&updated.ID, &scopeStr, &updated.CourseID, &updated.Topic, &updated.AuthorID, &updated.AuthorNickname,
+		&updated.ID, &scopeStr, &updated.CourseID, &updated.WorkID, &updated.Topic, &updated.AuthorID, &updated.AuthorNickname,
 		&updated.Title, &updated.PublicSummary, &updated.Body, &statusStr, &updated.Version, &updated.CreatedAt, &updated.UpdatedAt,
 	)
 	if err != nil {
@@ -238,7 +238,7 @@ func (s *PostgresStore) ListPosts(ctx context.Context, filter postsdomain.ListPo
 	if filter.Scope == "" {
 		filter.Scope = postsdomain.ScopeGlobal
 	}
-	if filter.Scope != postsdomain.ScopeGlobal && filter.Scope != postsdomain.ScopeCourse {
+	if filter.Scope != postsdomain.ScopeGlobal && filter.Scope != postsdomain.ScopeCourse && filter.Scope != postsdomain.ScopeWork {
 		return nil, 0, postsdomain.ErrInvalidScope
 	}
 	if filter.Topic != "" {
@@ -257,6 +257,11 @@ func (s *PostgresStore) ListPosts(ctx context.Context, filter postsdomain.ListPo
 	args := []any{string(filter.Scope)}
 	argPos := 2
 
+	if filter.Scope == postsdomain.ScopeWork {
+		conditions = append(conditions, fmt.Sprintf("work_id = $%d", argPos))
+		args = append(args, filter.WorkID)
+		argPos++
+	}
 	if filter.Scope == postsdomain.ScopeCourse {
 		conditions = append(conditions, fmt.Sprintf("course_id = $%d", argPos))
 		args = append(args, filter.CourseID)
@@ -277,7 +282,7 @@ func (s *PostgresStore) ListPosts(ctx context.Context, filter postsdomain.ListPo
 
 	offset := (filter.Page - 1) * filter.PageSize
 	query := fmt.Sprintf(`
-		SELECT id, scope, course_id, topic, author_id, author_nickname,
+		SELECT id, scope, course_id, work_id, topic, author_id, author_nickname,
 		       title, public_summary, status, version, created_at, updated_at
 		FROM posts
 		WHERE %s
@@ -297,7 +302,7 @@ func (s *PostgresStore) ListPosts(ctx context.Context, filter postsdomain.ListPo
 		var p postsdomain.Post
 		var scopeStr, statusStr string
 		if err := rows.Scan(
-			&p.ID, &scopeStr, &p.CourseID, &p.Topic, &p.AuthorID, &p.AuthorNickname,
+			&p.ID, &scopeStr, &p.CourseID, &p.WorkID, &p.Topic, &p.AuthorID, &p.AuthorNickname,
 			&p.Title, &p.PublicSummary, &statusStr, &p.Version, &p.CreatedAt, &p.UpdatedAt,
 		); err != nil {
 			return nil, 0, fmt.Errorf("scan post: %w", err)

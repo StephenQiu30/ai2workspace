@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import {AudioPreview} from '@/components/media/audio_preview';
 import {useEffect, useState, useTransition} from 'react';
 import {useRouter} from 'next/navigation';
 import {isAxiosError} from 'axios';
@@ -84,7 +85,7 @@ export function AssetActions({
           disabled={pending}
           onClick={() => (preview ? setPreview('') : run('browse'))}
         >
-          {preview ? '关闭预览' : '预览图片'}
+          {preview ? '关闭预览' : '预览素材'}
         </Button>
         <Button
           variant="outline"
@@ -101,7 +102,10 @@ export function AssetActions({
           复制制作引用
         </Button>
       </Layout>
-      {preview && (
+      {preview && asset.contentType.startsWith('audio/') && (
+        <AudioPreview src={preview} title={asset.title} />
+      )}
+      {preview && !asset.contentType.startsWith('audio/') && (
         <Image
           src={preview}
           alt={asset.title}

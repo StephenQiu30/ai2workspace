@@ -15,6 +15,10 @@ type Endpoint struct {
 
 // Config holds runtime configuration options.
 type Config struct {
+	KnowledgeProvider    string
+	KnowledgeModel       string
+	MilvusURL            string
+	MilvusToken          string
 	DeepSeek             Endpoint
 	OpenRouter           Endpoint
 	Volcengine           Endpoint
@@ -36,6 +40,10 @@ func LoadConfig() (*Config, error) {
 	}
 
 	return &Config{
+		KnowledgeProvider: strings.TrimSpace(os.Getenv("AI_KNOWLEDGE_PROVIDER")),
+		KnowledgeModel:    strings.TrimSpace(os.Getenv("AI_KNOWLEDGE_MODEL")),
+		MilvusURL:         strings.TrimSpace(os.Getenv("MILVUS_URL")),
+		MilvusToken:       os.Getenv("MILVUS_TOKEN"),
 		DeepSeek: Endpoint{
 			APIKey:  strings.TrimSpace(os.Getenv("DEEPSEEK_API_KEY")),
 			BaseURL: strings.TrimRight(envOrDefault("DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1"), "/"),

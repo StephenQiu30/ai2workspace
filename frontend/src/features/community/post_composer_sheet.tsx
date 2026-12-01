@@ -63,6 +63,7 @@ export interface PostComposerSheetProps {
   initialPost?: EditablePostInput;
   returnPath: string;
   inline?: boolean;
+  workId?: string;
   courseTitle?: string;
   onSuccess?: (post: Api.PostResponse, savedBody: string) => void;
 }
@@ -99,6 +100,7 @@ export function PostComposerSheet({
   initialPost,
   inline = false,
   courseTitle,
+  workId,
   returnPath,
   onSuccess,
 }: PostComposerSheetProps) {
@@ -203,7 +205,8 @@ export function PostComposerSheet({
         router.refresh();
       } else {
         const created = await communityCreatePost({
-          scope: 'global',
+          scope: workId ? 'work' : 'global',
+          workId,
           topic: cleanTopic,
           title: cleanTitle,
           publicSummary: cleanSummary,

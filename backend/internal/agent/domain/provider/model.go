@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"encoding/json"
 	"errors"
 	"time"
 )
@@ -119,30 +120,53 @@ func DefaultCatalog(now time.Time) []ModelInfo {
 }
 
 // ModelMessage is a single conversational turn sent to an LLM provider.
+type CalledFunction struct {
+	Name      string `json:"name"`
+	Arguments string `json:"arguments"`
+}
+type ToolCall struct {
+	ID       string         `json:"id"`
+	Type     string         `json:"type"`
+	Function CalledFunction `json:"function"`
+}
+type ToolDefinition struct {
+	Type     string `json:"type"`
+	Function struct {
+		Name        string          `json:"name"`
+		Description string          `json:"description"`
+		Parameters  json.RawMessage `json:"parameters"`
+	} `json:"function"`
+}
+
 type ModelMessage struct {
-	Role    string `json:"role"` // "system", "user", "assistant"
-	Content string `json:"content"`
+	ToolCallID string     `json:"tool_call_id,omitempty"`
+	ToolCalls  []ToolCall `json:"tool_calls,omitempty"`
+	Role       string     `json:"role"` // "system", "user", "assistant"
+	Content    string     `json:"content"`
 }
 
 // GenerateRequest describes input to a model call.
 type GenerateRequest struct {
-	ProviderID  string         `json:"providerId"`
-	ModelID     string         `json:"modelId"`
-	Messages    []ModelMessage `json:"messages"`
-	MaxTokens   int            `json:"maxTokens"`
-	Temperature float64        `json:"temperature"`
+	Tools       []ToolDefinition `json:"tools,omitempty"`
+	ProviderID  string           `json:"providerId"`
+	ModelID     string           `json:"modelId"`
+	Messages    []ModelMessage   `json:"messages"`
+	MaxTokens   int              `json:"maxTokens"`
+	Temperature float64          `json:"temperature"`
 }
 
 // GenerateResponse normalizes model output, token usage, and billing metadata.
 type GenerateResponse struct {
-	Content           string `json:"content"`
-	ProviderRequestID string `json:"providerRequestId,omitempty"`
-	PriceVersion      string `json:"priceVersion,omitempty"`
-	PromptTokens      int    `json:"promptTokens"`
-	CompletionTokens  int    `json:"completionTokens"`
-	CostCents         int    `json:"costCents"`
-	UsageMissing      bool   `json:"usageMissing,omitempty"`
-	Simulated         bool   `json:"simulated,omitempty"`
+	ToolCalls         []ToolCall `json:"toolCalls,omitempty"`
+	FinishReason      string     `json:"finishReason,omitempty"`
+	Content           string     `json:"content"`
+	ProviderRequestID string     `json:"providerRequestId,omitempty"`
+	PriceVersion      string     `json:"priceVersion,omitempty"`
+	PromptTokens      int        `json:"promptTokens"`
+	CompletionTokens  int        `json:"completionTokens"`
+	CostCents         int        `json:"costCents"`
+	UsageMissing      bool       `json:"usageMissing,omitempty"`
+	Simulated         bool       `json:"simulated,omitempty"`
 }
 
 // EstimateTokensFromRunes provides a conservative token estimate from rune count.

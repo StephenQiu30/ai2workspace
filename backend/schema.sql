@@ -327,6 +327,7 @@ CREATE TABLE posts (
     id VARCHAR(64) PRIMARY KEY,
     scope VARCHAR(32) NOT NULL DEFAULT 'global',
     course_id VARCHAR(64) NOT NULL DEFAULT '',
+    work_id text NOT NULL DEFAULT '' CHECK ((scope = 'work') = (work_id <> '')),
     topic VARCHAR(64) NOT NULL DEFAULT 'general',
     author_id VARCHAR(64) NOT NULL,
     author_nickname VARCHAR(128) NOT NULL DEFAULT '',
@@ -341,6 +342,8 @@ CREATE TABLE posts (
 );
 
 CREATE INDEX idx_posts_author ON posts(author_id);
+CREATE INDEX idx_posts_published_work ON posts(work_id, created_at DESC, id DESC)
+    WHERE scope = 'work' AND status = 'published';
 CREATE INDEX idx_posts_scope_course_created ON posts(scope, course_id, created_at DESC, id DESC);
 CREATE INDEX idx_posts_topic_status_created ON posts(topic, status, created_at DESC, id DESC);
 CREATE UNIQUE INDEX idx_posts_author_request_id ON posts(author_id, request_id) WHERE request_id IS NOT NULL AND request_id <> '';
@@ -663,6 +666,7 @@ CREATE TABLE workspace_members (
 );
 
 CREATE TABLE studio_ips (
+    public_id text NOT NULL UNIQUE DEFAULT gen_random_uuid()::text,
     workspace_id text NOT NULL,
     id text NOT NULL DEFAULT gen_random_uuid()::text,
     title text NOT NULL CHECK (length(btrim(title)) BETWEEN 1 AND 120),
@@ -778,4 +782,221 @@ CREATE TABLE studio_asset_policy_audit (
 CREATE UNIQUE INDEX studio_asset_withdrawal_cursor ON studio_asset_policy_audit (workspace_id, withdrawal_cursor)
     WHERE withdrawal_cursor IS NOT NULL;
 
+-- Single-episode works and their immutable, ordered production snapshots.
+CREATE TABLE studio_works (
+    id text PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    workspace_id text NOT NULL,
+    ip_id text NOT NULL,
+    episode_id text NOT NULL UNIQUE DEFAULT gen_random_uuid()::text,
+    title text NOT NULL CHECK (length(btrim(title)) BETWEEN 1 AND 120),
+    brief text NOT NULL DEFAULT '',
+    current_script_id text,
+    current_board_id text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (workspace_id, ip_id) REFERENCES studio_ips ON DELETE CASCADE
+);
+CREATE INDEX studio_works_project ON studio_works (workspace_id, ip_id, created_at DESC);
+CREATE TABLE studio_script_versions (
+    work_id text NOT NULL REFERENCES studio_works ON DELETE CASCADE,
+    id text NOT NULL DEFAULT gen_random_uuid()::text,
+    number integer NOT NULL CHECK (number > 0),
+    scenes jsonb NOT NULL CHECK (jsonb_typeof(scenes) = 'array'),
+    created_by varchar(64) NOT NULL REFERENCES accounts (id),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (work_id, id),
+    UNIQUE (work_id, number)
+);
+CREATE TABLE studio_storyboard_versions (
+    work_id text NOT NULL REFERENCES studio_works ON DELETE CASCADE,
+    id text NOT NULL DEFAULT gen_random_uuid()::text,
+    number integer NOT NULL CHECK (number > 0),
+    script_version_id text NOT NULL,
+    shots jsonb NOT NULL CHECK (jsonb_typeof(shots) = 'array'),
+    created_by varchar(64) NOT NULL REFERENCES accounts (id),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (work_id, id),
+    UNIQUE (work_id, number),
+    FOREIGN KEY (work_id, script_version_id) REFERENCES studio_script_versions
+);
+ALTER TABLE studio_works ADD FOREIGN KEY (id, current_script_id) REFERENCES studio_script_versions;
+ALTER TABLE studio_works ADD FOREIGN KEY (id, current_board_id) REFERENCES studio_storyboard_versions;
+CREATE TABLE studio_shot_candidates (
+    id text PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    work_id text NOT NULL REFERENCES studio_works ON DELETE CASCADE,
+    shot_id text NOT NULL,
+    revision integer NOT NULL CHECK (revision > 0),
+    slot text NOT NULL CHECK (slot IN ('visual','audio')),
+    asset_version_id text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (work_id, shot_id, revision, slot, asset_version_id)
+);
+
+
+-- Knowledge rights apply to an exact, immutable production text. An approved
+-- canon starts with internal production rights. Script indexing is opt-in.
+CREATE TABLE studio_text_permissions (
+    workspace_id text NOT NULL,
+    ip_id text NOT NULL,
+    source_id text NOT NULL,
+    source_version_id text NOT NULL,
+    purposes text[] NOT NULL CHECK (purposes <@ ARRAY['production','remix','public_browse']),
+    PRIMARY KEY (workspace_id,ip_id,source_id,source_version_id),
+    FOREIGN KEY (workspace_id,ip_id) REFERENCES studio_ips ON DELETE CASCADE
+);
+
+CREATE VIEW studio_evidence_sources AS
+SELECT s.*,coalesce(r.purposes,s.initial_purposes) AS purposes FROM (
+    SELECT c.workspace_id,c.ip_id,''::text AS work_id,c.id AS source_id,v.id AS version_id,c.kind,c.title,
+        (v.id=c.current_version_id) AS current,ARRAY['production'] AS initial_purposes,v.content
+    FROM studio_canons c JOIN studio_canon_versions v ON v.canon_id=c.id
+    JOIN studio_canon_approvals a ON (a.canon_id,a.version_id)=(c.id,v.id)
+    UNION ALL
+    SELECT w.workspace_id,w.ip_id,w.id,w.id,v.id,'script',w.title,(v.id=w.current_script_id),ARRAY[]::text[],
+        (SELECT string_agg(concat_ws(E'\n',scene->>'title',scene->>'action',scene->>'dialogue'),E'\n' ORDER BY n)
+         FROM jsonb_array_elements(v.scenes) WITH ORDINALITY AS scenes(scene,n))
+    FROM studio_works w JOIN studio_script_versions v ON v.work_id=w.id
+) s LEFT JOIN studio_text_permissions r ON
+    (r.workspace_id,r.ip_id,r.source_id,r.source_version_id)=(s.workspace_id,s.ip_id,s.source_id,s.version_id)
+UNION ALL
+SELECT v.workspace_id,v.ip_id,'',v.id,v.id,'asset',v.title,true,p.allowed_purposes,v.title,
+    ARRAY(SELECT unnest(p.allowed_purposes) INTERSECT SELECT unnest(ARRAY['production']))
+FROM studio_asset_versions v JOIN studio_asset_policies p ON
+    (p.workspace_id,p.ip_id,p.asset_version_id)=(v.workspace_id,v.ip_id,v.id);
+
+-- Derived index state contains no source text. A worker retries the same stable keys.
+CREATE TABLE production_evidence_indexes (
+    workspace_id text NOT NULL,
+    ip_id text NOT NULL,
+    source_id text NOT NULL,
+    version_id text NOT NULL,
+    config text NOT NULL,
+    state text NOT NULL CHECK (state IN ('processing','ready','failed','removing')),
+    attempts integer NOT NULL DEFAULT 0,
+    retry_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (workspace_id,ip_id,source_id,version_id,config)
+);
+CREATE INDEX production_evidence_jobs ON production_evidence_indexes (state,retry_at);
+
+
+-- A review freezes exactly one storyboard. Retrying advances the attempt on the same job.
+CREATE TABLE studio_renders (
+    id text PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    work_id text NOT NULL REFERENCES studio_works(id) ON DELETE CASCADE,
+    board_id text NOT NULL,
+    reviewer_id text NOT NULL,
+    notes jsonb NOT NULL DEFAULT '{}',
+    asset_ids text[] NOT NULL,
+    status text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','running','failed','ready')),
+    attempt text NOT NULL DEFAULT '',
+    queued_at timestamptz NOT NULL DEFAULT now(),
+    started_at timestamptz,
+    finished_at timestamptz,
+    object_key text,
+    object_version text,
+    size_bytes bigint,
+    UNIQUE (work_id,board_id),
+    UNIQUE (work_id,id),
+    FOREIGN KEY (work_id,board_id) REFERENCES studio_storyboard_versions(work_id,id) ON DELETE CASCADE
+);
+CREATE INDEX studio_renders_queue ON studio_renders(queued_at) WHERE status IN ('queued','running');
+CREATE TABLE studio_releases (
+    id text PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    work_id text NOT NULL,
+    render_id text NOT NULL,
+    title text NOT NULL,
+    intro text NOT NULL,
+    breakdown text NOT NULL,
+    remix_rules text NOT NULL DEFAULT '',
+    public_ip_name text NOT NULL DEFAULT '',
+    public_characters text NOT NULL DEFAULT '',
+    public_world text NOT NULL DEFAULT '',
+    publisher_id text NOT NULL,
+    withdrawal_cursor bigint NOT NULL,
+    published_at timestamptz NOT NULL DEFAULT now(),
+    active boolean NOT NULL DEFAULT true,
+    FOREIGN KEY (work_id,render_id) REFERENCES studio_renders(work_id,id) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX studio_release_current ON studio_releases(work_id) WHERE active;
+
+-- The event ID also serves as the publisher's compare-and-swap token after withdrawal.
+CREATE TABLE studio_release_events (
+    sequence bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id text NOT NULL UNIQUE DEFAULT gen_random_uuid()::text,
+    work_id text NOT NULL REFERENCES studio_works(id) ON DELETE CASCADE,
+    previous_id text NOT NULL,
+    release_id text NOT NULL REFERENCES studio_releases(id) ON DELETE CASCADE,
+    action text NOT NULL CHECK (action IN ('publish','update','withdraw')),
+    reason text NOT NULL DEFAULT '',
+    actor_id text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    CHECK ((action = 'withdraw') = (length(btrim(reason)) > 0)),
+    UNIQUE(work_id,previous_id)
+);
+CREATE INDEX studio_release_history ON studio_release_events(work_id,sequence DESC);
+-- One durable, owner-scoped request per knowledge question. All snippets remain
+-- in the authoritative knowledge store; only pins and adopted claims are retained.
+CREATE TABLE knowledge_question_runs (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    workspace_id text NOT NULL,
+    ip_id text NOT NULL,
+    user_id varchar(64) NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    work_id text NOT NULL DEFAULT '',
+    request_key text NOT NULL,
+    question text NOT NULL,
+    previous_id text NOT NULL DEFAULT '',
+    state text NOT NULL DEFAULT 'running',
+    stage text NOT NULL DEFAULT 'registered',
+    claims jsonb NOT NULL DEFAULT '[]',
+    evidence_pins jsonb NOT NULL DEFAULT '[]',
+    created_at timestamptz NOT NULL DEFAULT now(),
+    cancel_requested boolean NOT NULL DEFAULT false,
+    UNIQUE(workspace_id, user_id, request_key),
+    FOREIGN KEY(workspace_id, ip_id) REFERENCES studio_ips(workspace_id,id) ON DELETE CASCADE
+);
+CREATE INDEX knowledge_questions_history ON knowledge_question_runs(workspace_id,ip_id,user_id,created_at DESC);
+CREATE TABLE knowledge_model_attempts (
+    run_id uuid NOT NULL REFERENCES knowledge_question_runs(id) ON DELETE CASCADE,
+    ordinal integer NOT NULL CHECK (ordinal > 0),
+    provider text NOT NULL,
+    model text NOT NULL,
+    price_version text NOT NULL,
+    estimate_cents integer NOT NULL,
+    state text NOT NULL CHECK (state IN ('sent','known','unknown','unsent','simulated')),
+    provider_request_id text NOT NULL DEFAULT '',
+    prompt_tokens integer NOT NULL DEFAULT 0,
+    completion_tokens integer NOT NULL DEFAULT 0,
+    cost_cents integer NOT NULL DEFAULT 0,
+    PRIMARY KEY(run_id,ordinal)
+);
+
+
+CREATE TABLE studio_remix_drafts (
+    work_id text NOT NULL REFERENCES studio_works(id) ON DELETE CASCADE,
+    author_id varchar(64) NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    revision integer NOT NULL CHECK (revision > 0),
+    release_id text NOT NULL REFERENCES studio_releases(id) ON DELETE CASCADE,
+    asset_id text NOT NULL,
+    title text NOT NULL,
+    body text NOT NULL,
+    credit text NOT NULL,
+    PRIMARY KEY (work_id,author_id)
+);
+CREATE TABLE studio_remix_submissions (
+    id text PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    work_id text NOT NULL REFERENCES studio_works(id) ON DELETE CASCADE,
+    author_id varchar(64) NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    revision integer NOT NULL,
+    release_id text NOT NULL REFERENCES studio_releases(id) ON DELETE CASCADE,
+    asset_id text NOT NULL,
+    title text NOT NULL,
+    body text NOT NULL,
+    credit text NOT NULL,
+    policy_revision bigint NOT NULL,
+    status text NOT NULL DEFAULT 'submitted' CHECK(status IN ('submitted','returned','approved','published')),
+    feedback text NOT NULL DEFAULT '',
+    reviewer_id varchar(64),
+    submitted_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE(work_id,author_id,revision)
+);
+CREATE INDEX studio_remixes_work ON studio_remix_submissions(work_id,submitted_at DESC);
 COMMIT;

@@ -848,13 +848,31 @@ export function PostDetailView({
         <BreadcrumbList>
           <BreadcrumbItem>
             <BreadcrumbLink asChild>
-              <Link href="/community">社区首页</Link>
+              <Link
+                href={
+                  post.workId
+                    ? '/works/' + encodeURIComponent(post.workId)
+                    : '/community'
+                }
+              >
+                {post.workId ? '返回原作' : '社区首页'}
+              </Link>
             </BreadcrumbLink>
           </BreadcrumbItem>
           <BreadcrumbSeparator />
           <BreadcrumbItem>
             <BreadcrumbLink asChild>
-              <Link href={`/topics/${topicMeta.slug}`}>{topicMeta.label}</Link>
+              <Link
+                href={
+                  post.workId
+                    ? '/works/' +
+                      encodeURIComponent(post.workId) +
+                      '/discussion'
+                    : `/topics/${topicMeta.slug}`
+                }
+              >
+                {post.workId ? '作品讨论' : topicMeta.label}
+              </Link>
             </BreadcrumbLink>
           </BreadcrumbItem>
           <BreadcrumbSeparator />

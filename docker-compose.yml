@@ -16,6 +16,27 @@ services:
       timeout: 3s
       retries: 15
 
+  milvus:
+    image: milvusdb/milvus:v2.6.7
+    profiles: [knowledge]
+    command: ["milvus", "run", "standalone"]
+    environment:
+      ETCD_USE_EMBED: "true"
+      ETCD_DATA_DIR: /var/lib/milvus/etcd
+      ETCD_CONFIG_PATH: /milvus/configs/embedEtcd.yaml
+      COMMON_STORAGETYPE: local
+      DEPLOY_MODE: STANDALONE
+    configs:
+      - source: milvus-etcd
+        target: /milvus/configs/embedEtcd.yaml
+    volumes:
+      - milvus-data:/var/lib/milvus
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+
   backend:
     build:
       context: .
@@ -33,6 +54,18 @@ services:
       COS_SECRET_ID: ${COS_SECRET_ID:-}
       COS_SECRET_KEY: ${COS_SECRET_KEY:-}
       COS_SESSION_TOKEN: ${COS_SESSION_TOKEN:-}
+      MILVUS_URL: ${MILVUS_URL:-}
+      MILVUS_TOKEN: ${MILVUS_TOKEN:-}
+      AI_KNOWLEDGE_PROVIDER: ${AI_KNOWLEDGE_PROVIDER:-}
+      AI_KNOWLEDGE_MODEL: ${AI_KNOWLEDGE_MODEL:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-}
+      VOLCENGINE_API_KEY: ${VOLCENGINE_API_KEY:-}
+      VOLCENGINE_BASE_URL: ${VOLCENGINE_BASE_URL:-}
       AI_ALLOW_LOCAL_SIMULATION: ${AI_ALLOW_LOCAL_SIMULATION:-false}
     depends_on:
       postgres:
@@ -40,7 +73,7 @@ services:
     ports:
       - "127.0.0.1:3123:3123"
     healthcheck:
-      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:3123/api/health]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3123/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -71,3 +104,14 @@ services:
 
 volumes:
   postgres-data:
+
+  milvus-data:
+
+configs:
+  milvus-etcd:
+    content: |
+      listen-client-urls: http://0.0.0.0:2379
+      advertise-client-urls: http://127.0.0.1:2379
+      quota-backend-bytes: 4294967296
+      auto-compaction-mode: revision
+      auto-compaction-retention: '1000'

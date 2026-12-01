@@ -32,7 +32,10 @@ type Deps struct {
 
 // Module wires the Agent use cases and adapters.
 type Module struct {
-	http *assistant.Handler
+	models                          *providerapi.Client
+	budget                          *usageapp.Service
+	questionModel, questionProvider string
+	http                            *assistant.Handler
 }
 
 // RegisterRoutes adds Agent endpoints to the application router.
@@ -117,5 +120,9 @@ func NewWithDeps(cfg Config, deps Deps) *Module {
 		agentSvc = agentapp.NewServiceWithStore(usageSvc, knowledgeSvc, modelCli, searchEng, store)
 	}
 
-	return &Module{http: assistant.NewHandler(resolver, usageSvc, knowledgeSvc, modelCli, agentSvc)}
+	var audit assistant.QuestionAuditStore
+	if pool != nil {
+		audit = agentpg.NewQuestions(pool)
+	}
+	return &Module{models: modelCli, budget: usageSvc, questionModel: cfg.KnowledgeModel, questionProvider: cfg.KnowledgeProvider, http: assistant.NewHandler(resolver, usageSvc, knowledgeSvc, modelCli, agentSvc, audit)}
 }

@@ -19,7 +19,7 @@ type Store interface {
 	Load(ctx context.Context, defaults usagedomain.BudgetConfig) StoredState
 	SaveConfig(ctx context.Context, cfg usagedomain.BudgetConfig) error
 	InsertReservation(ctx context.Context, r *usagedomain.Reservation) error
-	UpdateReservation(ctx context.Context, r *usagedomain.Reservation) error
+	Resolve(ctx context.Context, r *usagedomain.Reservation, item *usagedomain.ReconciliationItem) error
 	PersistSettlement(ctx context.Context, r *usagedomain.Reservation, steps []usagedomain.SettlementStep, rec *usagedomain.ReconciliationItem) error
 	UpdateReconciliation(ctx context.Context, item *usagedomain.ReconciliationItem) error
 }
@@ -29,6 +29,18 @@ func (s *Service) restore(state StoredState) {
 	for _, r := range state.Reservations {
 		s.reservations[r.ID] = r
 		userKey := fmt.Sprintf("%s:%s", r.UserID, r.PeriodDay)
+		if r.State == usagedomain.StateReserved {
+			s.platformDailyReserved[r.PeriodDay] += r.ReservedCents
+			s.platformMonthlyReserved[r.PeriodMonth] += r.ReservedCents
+			if r.Purpose == usagedomain.PurposeAgentChat {
+				s.userDailyReserved[userKey] += r.ReservedCents
+				s.userDailyPendingCnt[userKey]++
+				s.userActiveReqs[r.UserID]++
+				s.platformActiveReqs++
+			} else if r.Purpose == usagedomain.PurposeIndexJob {
+				s.bgDailyReserved[r.PeriodDay] += r.ReservedCents
+			}
+		}
 		if r.ActualCents > 0 {
 			s.platformDailyCost[r.PeriodDay] += r.ActualCents
 			s.platformMonthlyCost[r.PeriodMonth] += r.ActualCents

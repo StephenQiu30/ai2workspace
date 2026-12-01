@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -84,7 +85,12 @@ func run(ctx context.Context) error {
 	cancelStartup()
 
 	gin.SetMode(gin.ReleaseMode)
+	var workers sync.WaitGroup
+	lifecycle, stopWorkers := context.WithCancel(ctx)
+	defer func() { stopWorkers(); workers.Wait() }()
 	router := app.New(pool, accounts, app.Options{
+		Lifecycle:             lifecycle,
+		Background:            &workers,
 		Agent:                 *agentCfg,
 		AssetStorage:          assetStorage,
 		PlaybackSigningSecret: cfg.PlaybackSigningSecret,
