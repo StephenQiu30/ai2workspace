@@ -18,6 +18,7 @@ import (
 	_ "github.com/StephenQiu30/ai2workspace/backend/api" // Register the generated Swagger document.
 	"github.com/StephenQiu30/ai2workspace/backend/internal/agent"
 	"github.com/StephenQiu30/ai2workspace/backend/internal/app"
+	"github.com/StephenQiu30/ai2workspace/backend/internal/creation"
 	"github.com/StephenQiu30/ai2workspace/backend/internal/identity"
 	"github.com/StephenQiu30/ai2workspace/backend/internal/infra/config"
 	"github.com/StephenQiu30/ai2workspace/backend/internal/infra/postgres"
@@ -47,6 +48,10 @@ func run(ctx context.Context) error {
 	agentCfg, err := agent.LoadConfig()
 	if err != nil {
 		return fmt.Errorf("load agent configuration: %w", err)
+	}
+	assetStorage, err := creation.LoadAssetStorage()
+	if err != nil {
+		return fmt.Errorf("load asset storage: %w", err)
 	}
 	startupCtx, cancelStartup := context.WithTimeout(ctx, 15*time.Second)
 	defer cancelStartup()
@@ -81,6 +86,7 @@ func run(ctx context.Context) error {
 	gin.SetMode(gin.ReleaseMode)
 	router := app.New(pool, accounts, app.Options{
 		Agent:                 *agentCfg,
+		AssetStorage:          assetStorage,
 		PlaybackSigningSecret: cfg.PlaybackSigningSecret,
 		PaymentWebhookSecret:  cfg.PaymentWebhookSecret,
 		SwaggerEnabled:        cfg.SwaggerEnabled,

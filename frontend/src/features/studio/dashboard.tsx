@@ -51,9 +51,11 @@ export function DashboardFrame({
 export function DashboardEmpty({
   title,
   description,
+  workspaceId,
 }: {
   title: string;
   description: string;
+  workspaceId?: string;
 }) {
   return (
     <Card>
@@ -71,7 +73,15 @@ export function DashboardEmpty({
           </EmptyHeader>
           <EmptyContent>
             <Button variant="outline" size="lg" asChild>
-              <Link href="/dashboard/preview">查看界面预览</Link>
+              <Link
+                href={
+                  workspaceId
+                    ? `/dashboard?workspace=${workspaceId}`
+                    : '/dashboard/preview'
+                }
+              >
+                {workspaceId ? '返回项目列表' : '查看界面预览'}
+              </Link>
             </Button>
           </EmptyContent>
         </Empty>

@@ -662,4 +662,120 @@ CREATE TABLE workspace_members (
     PRIMARY KEY (workspace_id, user_id)
 );
 
+CREATE TABLE studio_ips (
+    workspace_id text NOT NULL,
+    id text NOT NULL DEFAULT gen_random_uuid()::text,
+    title text NOT NULL CHECK (length(btrim(title)) BETWEEN 1 AND 120),
+    owner_id varchar(64) NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (workspace_id, id),
+    FOREIGN KEY (workspace_id, owner_id) REFERENCES workspace_members (workspace_id, user_id) ON DELETE RESTRICT
+);
+
+CREATE TABLE studio_canons (
+    id text PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    workspace_id text NOT NULL,
+    ip_id text NOT NULL,
+    kind text NOT NULL CHECK (kind IN ('character', 'world', 'timeline')),
+    title text NOT NULL CHECK (length(btrim(title)) BETWEEN 1 AND 120),
+    current_version_id text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (workspace_id, ip_id) REFERENCES studio_ips (workspace_id, id) ON DELETE CASCADE
+);
+
+CREATE INDEX studio_canons_ip_idx ON studio_canons (workspace_id, ip_id, created_at DESC);
+
+CREATE TABLE studio_canon_versions (
+    canon_id text NOT NULL REFERENCES studio_canons (id) ON DELETE CASCADE,
+    id text NOT NULL DEFAULT gen_random_uuid()::text,
+    number integer NOT NULL CHECK (number > 0),
+    content text NOT NULL CHECK (length(btrim(content)) > 0),
+    created_by varchar(64) NOT NULL REFERENCES accounts (id),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (canon_id, id),
+    UNIQUE (canon_id, number)
+);
+
+CREATE TABLE studio_canon_approvals (
+    canon_id text NOT NULL,
+    version_id text NOT NULL,
+    approved_by varchar(64) NOT NULL REFERENCES accounts (id),
+    approved_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (canon_id, version_id),
+    FOREIGN KEY (canon_id, version_id) REFERENCES studio_canon_versions (canon_id, id) ON DELETE CASCADE
+);
+
+ALTER TABLE studio_canons ADD FOREIGN KEY (id, current_version_id)
+    REFERENCES studio_canon_approvals (canon_id, version_id);
+
+CREATE TABLE studio_ip_members (
+    workspace_id text NOT NULL,
+    ip_id text NOT NULL,
+    user_id varchar(64) NOT NULL,
+    can_approve_canon boolean NOT NULL DEFAULT false,
+    PRIMARY KEY (workspace_id, ip_id, user_id),
+    FOREIGN KEY (workspace_id, ip_id) REFERENCES studio_ips (workspace_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (workspace_id, user_id) REFERENCES workspace_members (workspace_id, user_id) ON DELETE CASCADE
+);
+
+CREATE TABLE studio_asset_uploads (
+    workspace_id text NOT NULL,
+    ip_id text NOT NULL,
+    id text NOT NULL,
+    user_id varchar(64) NOT NULL,
+    object_key text NOT NULL UNIQUE,
+    title text NOT NULL,
+    content_type text NOT NULL,
+    size_bytes bigint NOT NULL CHECK (size_bytes > 0),
+    sha256 text NOT NULL,
+    expires_at timestamptz NOT NULL,
+    PRIMARY KEY (workspace_id, ip_id, id),
+    FOREIGN KEY (workspace_id, ip_id) REFERENCES studio_ips ON DELETE CASCADE
+);
+
+CREATE TABLE studio_asset_versions (
+    workspace_id text NOT NULL,
+    ip_id text NOT NULL,
+    id text NOT NULL,
+    object_version text NOT NULL CHECK (object_version NOT IN ('', 'null')),
+    title text NOT NULL,
+    source text NOT NULL,
+    credit text NOT NULL,
+    scope text NOT NULL,
+    content_type text NOT NULL,
+    size_bytes bigint NOT NULL CHECK (size_bytes > 0),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (workspace_id, ip_id, id),
+    FOREIGN KEY (workspace_id, ip_id, id) REFERENCES studio_asset_uploads ON DELETE CASCADE
+);
+
+CREATE TABLE studio_asset_policies (
+    workspace_id text NOT NULL,
+    ip_id text NOT NULL,
+    asset_version_id text NOT NULL,
+    revision bigint NOT NULL DEFAULT 0 CHECK (revision >= 0),
+    allowed_purposes text[] NOT NULL DEFAULT ARRAY['browse', 'production']
+        CHECK (allowed_purposes <@ ARRAY['browse', 'production', 'public_browse', 'download', 'remix', 'publish']
+            AND array_position(allowed_purposes, NULL) IS NULL),
+    PRIMARY KEY (workspace_id, ip_id, asset_version_id),
+    FOREIGN KEY (workspace_id, ip_id, asset_version_id) REFERENCES studio_asset_versions ON DELETE CASCADE
+);
+
+CREATE TABLE studio_asset_policy_audit (
+    workspace_id text NOT NULL REFERENCES workspaces (id) ON DELETE CASCADE,
+    ip_id text NOT NULL,
+    asset_version_id text NOT NULL,
+    revision bigint NOT NULL CHECK (revision > 0),
+    purpose text NOT NULL CHECK (purpose IN ('browse', 'production', 'public_browse', 'download', 'remix', 'publish')),
+    decision text NOT NULL CHECK (decision IN ('approve', 'open', 'withdraw')),
+    actor_id varchar(64) NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    withdrawal_cursor bigint CHECK (withdrawal_cursor > 0),
+    CHECK ((decision = 'withdraw') = (withdrawal_cursor IS NOT NULL)),
+    PRIMARY KEY (workspace_id, ip_id, asset_version_id, revision)
+);
+
+CREATE UNIQUE INDEX studio_asset_withdrawal_cursor ON studio_asset_policy_audit (workspace_id, withdrawal_cursor)
+    WHERE withdrawal_cursor IS NOT NULL;
+
 COMMIT;

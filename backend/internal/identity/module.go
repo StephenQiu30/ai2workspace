@@ -104,5 +104,10 @@ func (m *Module) ResolveSession(ctx context.Context, token string) (*Actor, erro
 	}, nil
 }
 
+// DisplayNames resolves labels for account IDs already visible to the calling module.
+func (m *Module) DisplayNames(ctx context.Context, ids []string) (map[string]string, error) {
+	return m.users.DisplayNames(ctx, ids)
+}
+
 // RegisterRoutes adds identity endpoints to the application router.
 func (m *Module) RegisterRoutes(router gin.IRouter) { m.routes.RegisterRoutes(router) }

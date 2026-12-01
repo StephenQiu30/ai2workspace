@@ -19,7 +19,12 @@ func Open(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 		return nil, errors.New("invalid DATABASE_URL")
 	}
 
-	if _, err := pool.Exec(ctx, "SELECT 1 FROM workspace_members LIMIT 0"); err != nil {
+	if _, err := pool.Exec(ctx, `SELECT
+        'workspace_members'::regclass, 'studio_ips'::regclass,
+        (SELECT can_approve_canon FROM studio_ip_members LIMIT 0),
+        'studio_canons'::regclass, 'studio_canon_versions'::regclass, 'studio_canon_approvals'::regclass,
+        'studio_asset_versions'::regclass, 'studio_asset_uploads'::regclass, 'studio_asset_policies'::regclass,
+        (SELECT withdrawal_cursor FROM studio_asset_policy_audit LIMIT 0)`); err != nil {
 		pool.Close()
 		return nil, fmt.Errorf("open initialized database (apply backend/schema.sql to an empty database): %w", err)
 	}

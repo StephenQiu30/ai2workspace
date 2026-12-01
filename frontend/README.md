@@ -15,8 +15,9 @@ pnpm dev --hostname 127.0.0.1
 ## 原创 IP 页面
 
 - `/` 展示首发 IP 概念和制作拆解示例。正式样片发布前展示准备状态。
-- `/dashboard` 沿用现有会话与工作区访问接口。可用 `/dashboard?workspace=<工作区 ID>` 打开指定工作区，也可用服务端 `STUDIO_WORKSPACE_ID` 设置默认工作区。
-- `/dashboard/preview` 展示可交互的示例项目、任务与审片面板。正式工作台的项目数据待制作接口接入。
+- `/dashboard` 展示当前成员可访问的 IP，工作区负责人可创建项目。可用 `/dashboard?workspace=<工作区 ID>` 打开指定工作区，也可用服务端 `STUDIO_WORKSPACE_ID` 设置默认工作区。
+- `/studio/ips/<IP ID>?workspace=<工作区 ID>` 展示 IP 概览。负责人可分派成员并单独授予设定审阅资格。设定库支持提交草稿、确认和回查版本。素材库支持登记图片、预览、按用途授权与撤回。
+- `/dashboard/preview` 展示示例项目、任务与审片面板。
 
 ## 生成、检查与构建
 

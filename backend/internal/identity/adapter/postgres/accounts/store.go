@@ -27,6 +27,24 @@ func NewPostgresStore(pool *pgxpool.Pool) *PostgresStore {
 
 var _ accountsapp.Store = (*PostgresStore)(nil)
 
+// DisplayNames reads labels for a caller-scoped set of accounts in one query.
+func (s *PostgresStore) DisplayNames(ctx context.Context, ids []string) (map[string]string, error) {
+	rows, err := s.pool.Query(ctx, "SELECT id, COALESCE(NULLIF(nickname, ''), email) FROM accounts WHERE id = ANY($1)", ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	names := make(map[string]string, len(ids))
+	for rows.Next() {
+		var id, name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, err
+		}
+		names[id] = name
+	}
+	return names, rows.Err()
+}
+
 func scanAccount(row pgx.Row) (*accountsdomain.Account, error) {
 	var acc accountsdomain.Account
 	err := row.Scan(

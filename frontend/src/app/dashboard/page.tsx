@@ -1,14 +1,18 @@
 import type {Metadata} from 'next';
 import {redirect} from 'next/navigation';
-import {isAxiosError} from 'axios';
-import {CircleAlertIcon} from 'lucide-react';
-import {Alert, AlertDescription, AlertTitle} from '@/components/ui/alert';
+import Link from 'next/link';
+import {Text} from '@/components/layout/typography';
+import {ChevronRightIcon} from 'lucide-react';
+import {Card, CardHeader, CardTitle, CardContent} from '@/components/ui/card';
+import {Item, ItemContent, ItemGroup, ItemTitle} from '@/components/ui/item';
+import {CreateIPForm} from '@/features/studio/ip_controls';
+import {ipHref, workspaceIdFrom} from '@/features/studio/ip_paths';
+import {StudioReadError} from '@/features/studio/studio_read_error';
 import {DashboardEmpty, DashboardFrame} from '@/features/studio/dashboard';
-import {RefreshWorkspaceButton} from '@/features/studio/dashboard_sheet';
 import {buildLoginHref} from '@/lib/format';
 import {getServerSession} from '@/lib/auth/session';
 import {getServerRequestOptions} from '@/lib/request/server';
-import {studioGetWorkspaceAccess} from '@/services/generated/api/studio';
+import {studioListIPs} from '@/services/generated/api/studio';
 
 export const metadata: Metadata = {
   title: '制作工作台',
@@ -24,11 +28,7 @@ export default async function DashboardPage({
 }: DashboardPageProps) {
   const {workspace} = await searchParams;
   const configuredWorkspace = workspace ?? process.env.STUDIO_WORKSPACE_ID;
-  const workspaceId =
-    typeof configuredWorkspace === 'string' &&
-    /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(configuredWorkspace)
-      ? configuredWorkspace
-      : undefined;
+  const workspaceId = workspaceIdFrom(configuredWorkspace);
   const nextPath =
     typeof workspace === 'string' && workspaceId
       ? `/dashboard?workspace=${workspaceId}`
@@ -50,40 +50,43 @@ export default async function DashboardPage({
     );
   }
 
+  let listing: Api.IPList;
   try {
-    await studioGetWorkspaceAccess({workspaceId}, options);
-  } catch (error: unknown) {
-    const status = isAxiosError(error) ? error.response?.status : undefined;
-    if (status === 401) redirect(loginHref);
-    if (status === 403) {
-      return (
-        <DashboardFrame>
-          <DashboardEmpty
-            title="当前无法访问此工作区"
-            description="请确认工作区邀请或联系负责人核对权限。"
-          />
-        </DashboardFrame>
-      );
-    }
-    return (
-      <DashboardFrame>
-        <Alert variant="destructive">
-          <CircleAlertIcon aria-hidden />
-          <AlertTitle>暂时无法读取工作区</AlertTitle>
-          <AlertDescription>
-            <RefreshWorkspaceButton />
-          </AlertDescription>
-        </Alert>
-      </DashboardFrame>
-    );
+    listing = await studioListIPs({workspaceId}, options);
+  } catch (error) {
+    return <StudioReadError error={error} loginHref={loginHref} />;
   }
 
   return (
     <DashboardFrame>
-      <DashboardEmpty
-        title="暂无制作项目"
-        description="工作区已可访问，制作项目功能准备中。"
-      />
+      <Card>
+        <CardHeader>
+          <CardTitle as="h2">制作项目</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-5">
+          {listing.items.length ? (
+            <ItemGroup>
+              {listing.items.map((ip) => (
+                <Item key={ip.id} variant="outline" asChild>
+                  <Link href={ipHref(workspaceId, ip.id)} prefetch={false}>
+                    <ItemContent>
+                      <ItemTitle className="break-all">{ip.title}</ItemTitle>
+                    </ItemContent>
+                    <ChevronRightIcon aria-hidden />
+                  </Link>
+                </Item>
+              ))}
+            </ItemGroup>
+          ) : (
+            <Text as="p" className="text-muted-foreground">
+              {listing.canCreate
+                ? '还没有制作项目。'
+                : '暂无分派给你的制作项目。'}
+            </Text>
+          )}
+          {listing.canCreate && <CreateIPForm workspaceId={workspaceId} />}
+        </CardContent>
+      </Card>
     </DashboardFrame>
   );
 }

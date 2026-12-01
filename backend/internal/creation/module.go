@@ -12,12 +12,15 @@ import (
 
 // Module wires the creation use cases and adapters.
 type Module struct {
-	http *studio.Handler
+	http   *studio.Handler
+	policy *application.AssetPolicy
 }
 
 // New builds the creation module on the shared PostgreSQL pool.
-func New(pool *pgxpool.Pool, resolve identity.SessionResolver) *Module {
-	return &Module{http: studio.NewHandler(application.NewAccess(resolve, postgres.NewMemberships(pool)))}
+func New(pool *pgxpool.Pool, accounts *identity.Module, storage AssetStorage) *Module {
+	store := postgres.NewStore(pool)
+	policy := application.NewAssetPolicy(store)
+	return &Module{policy: policy, http: studio.NewHandler(application.NewAccess(accounts.ResolveSession, store), application.NewProjects(store, accounts.DisplayNames), application.NewCanons(store), application.NewAssets(store, storage), policy)}
 }
 
 // RegisterRoutes adds creation endpoints to the application router.

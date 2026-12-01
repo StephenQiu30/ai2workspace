@@ -13,6 +13,7 @@ import (
 
 // Options configures the HTTP server and its modules.
 type Options struct {
+	AssetStorage          creation.AssetStorage
 	Agent                 agent.Config
 	PlaybackSigningSecret string
 	PaymentWebhookSecret  string
@@ -26,7 +27,7 @@ func New(pool *pgxpool.Pool, accounts *identity.Module, opts Options) *gin.Engin
 	courses := learning.New(pool, accounts.ResolveSession, grants, opts.PlaybackSigningSecret)
 	discussions := community.New(pool, accounts.ResolveSession, courses.DiscussionAccess)
 	billing := commerce.New(pool, grants, accounts.ResolveSession, courses, discussions.Notify, opts.PaymentWebhookSecret)
-	production := creation.New(pool, accounts.ResolveSession)
+	production := creation.New(pool, accounts, opts.AssetStorage)
 	agents := agent.New(pool, opts.Agent, accounts.ResolveSession, courses.KnowledgeAccess)
 
 	router := newRouter(pool, opts.SwaggerEnabled)

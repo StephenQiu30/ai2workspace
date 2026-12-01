@@ -13,14 +13,18 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Handler serves workspace access requests.
+// Handler serves authorized workspace and IP requests.
 type Handler struct {
 	workspace *application.Access
+	projects  *application.Projects
+	canons    *application.Canons
+	assets    *application.Assets
+	policy    *application.AssetPolicy
 }
 
-// NewHandler builds the workspace access HTTP handler.
-func NewHandler(workspace *application.Access) *Handler {
-	return &Handler{workspace: workspace}
+// NewHandler connects studio routes to their use cases.
+func NewHandler(workspace *application.Access, projects *application.Projects, canons *application.Canons, assets *application.Assets, policy *application.AssetPolicy) *Handler {
+	return &Handler{workspace: workspace, projects: projects, canons: canons, assets: assets, policy: policy}
 }
 
 // access returns the authenticated user's role for the requested workspace.
@@ -35,29 +39,52 @@ func NewHandler(workspace *application.Access) *Handler {
 // @Router /api/studio/workspaces/{workspaceId}/access [get]
 // @ID studioGetWorkspaceAccess
 func (h *Handler) access(c *gin.Context) {
+	actor := workspaceActor(c)
+	c.JSON(http.StatusOK, AccessResponse{WorkspaceID: actor.WorkspaceID, Role: string(actor.Role)})
+}
+
+func workspaceActor(c *gin.Context) domain.WorkspaceActor {
+	return c.MustGet("studioActor").(domain.WorkspaceActor)
+}
+
+func (h *Handler) authorize(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
 	token, err := c.Cookie(identity.SessionCookieName)
 	if err != nil || token == "" {
-		c.JSON(http.StatusUnauthorized, ErrorResponse{Error: "authentication_required"})
+		writeError(c, identity.ErrInvalidSession)
 		return
 	}
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
-	defer cancel()
+	actor, err := h.workspace.Authorize(ctx, token, c.Param("workspaceId"))
+	cancel()
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	c.Set("studioActor", actor)
+	c.Next()
+}
 
-	workspaceID := c.Param("workspaceId")
-	role, err := h.workspace.Role(ctx, token, workspaceID)
+func writeError(c *gin.Context, err error) {
+	status, code := http.StatusServiceUnavailable, "workspace_access_unavailable"
 	switch {
 	case errors.Is(err, identity.ErrInvalidSession):
-		c.JSON(http.StatusUnauthorized, ErrorResponse{Error: "authentication_required"})
+		status, code = http.StatusUnauthorized, "authentication_required"
 	case errors.Is(err, identity.ErrInactiveAccount), errors.Is(err, domain.ErrMembershipNotFound):
-		c.JSON(http.StatusForbidden, ErrorResponse{Error: "workspace_access_denied"})
+		status, code = http.StatusForbidden, "workspace_access_denied"
+	case errors.Is(err, domain.ErrCanonNotFound):
+		status, code = http.StatusNotFound, "canon_not_found"
+	case errors.Is(err, domain.ErrCanonConflict):
+		status, code = http.StatusConflict, "canon_version_conflict"
+	case errors.Is(err, application.ErrInvalidCanon):
+		status, code = http.StatusBadRequest, "invalid_canon"
+	case errors.Is(err, application.ErrInvalidTitle):
+		status, code = http.StatusBadRequest, "invalid_ip_title"
 	case errors.Is(err, application.ErrIdentityUnavailable):
-		slog.ErrorContext(ctx, "resolve session", "error", err)
-		c.JSON(http.StatusServiceUnavailable, ErrorResponse{Error: "identity_unavailable"})
-	case err != nil:
-		slog.ErrorContext(ctx, "query workspace membership", "error", err)
-		c.JSON(http.StatusServiceUnavailable, ErrorResponse{Error: "workspace_access_unavailable"})
-	default:
-		c.JSON(http.StatusOK, AccessResponse{WorkspaceID: workspaceID, Role: string(role)})
+		code = "identity_unavailable"
 	}
+	if status == http.StatusServiceUnavailable {
+		slog.ErrorContext(c.Request.Context(), "studio request failed", "error", err)
+	}
+	c.AbortWithStatusJSON(status, ErrorResponse{Error: code})
 }

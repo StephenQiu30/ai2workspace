@@ -21,6 +21,7 @@ type Store interface {
 	CreateAccount(ctx context.Context, email, password, nickname string) (*accountsdomain.Account, string, error)
 	EnsureBootstrapAdmin(ctx context.Context, email, password string) (*accountsdomain.Account, error)
 	GetAccountByEmail(ctx context.Context, email string) (*accountsdomain.Account, error)
+	DisplayNames(ctx context.Context, ids []string) (map[string]string, error)
 	GetAccountByID(ctx context.Context, id string) (*accountsdomain.Account, error)
 	ListAccounts(ctx context.Context, filter accountsdomain.ListAccountsFilter) ([]*accountsdomain.Account, int, error)
 	UpdateNickname(ctx context.Context, id, nickname string) (*accountsdomain.Account, error)
@@ -252,6 +253,22 @@ func (s *MemoryStore) GetAccountByEmail(ctx context.Context, email string) (*acc
 		return nil, accountsdomain.ErrAccountNotFound
 	}
 	return CloneAccount(s.accounts[id]), nil
+}
+
+// DisplayNames returns workspace-facing names for the requested accounts.
+func (s *MemoryStore) DisplayNames(_ context.Context, ids []string) (map[string]string, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	names := make(map[string]string, len(ids))
+	for _, id := range ids {
+		if a := s.accounts[id]; a != nil {
+			names[id] = a.Nickname
+			if names[id] == "" {
+				names[id] = a.Email
+			}
+		}
+	}
+	return names, nil
 }
 
 // GetAccountByID retrieves an account by ID.
