@@ -2,6 +2,7 @@
 
 - [frontend](./frontend/README.md) 提供学屿业务界面。
 - [backend](./backend/README.md) 是模块化 Go 单体，使用一套 PostgreSQL 和一份 Swagger。
+- [agent](./agent/README.md) 提供独立的内部智能体服务，由 Pi 执行流程，Vercel AI SDK 调用模型。
 - [workspace](./workspace/README.md) 是 Fumadocs 知识库，正文位于 `workspace/content/`。
 
 从仓库根目录启动应用：

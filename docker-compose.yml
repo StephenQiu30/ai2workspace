@@ -67,6 +67,11 @@ services:
       VOLCENGINE_API_KEY: ${VOLCENGINE_API_KEY:-}
       VOLCENGINE_BASE_URL: ${VOLCENGINE_BASE_URL:-}
       AI_ALLOW_LOCAL_SIMULATION: ${AI_ALLOW_LOCAL_SIMULATION:-false}
+      AGENT_TASKS_ENABLED: ${AGENT_TASKS_ENABLED:-false}
+      AGENT_SERVICE_TOKEN: ${AGENT_SERVICE_TOKEN:-}
+      AGENT_TASK_TOPIC: ${AGENT_TASK_TOPIC:-}
+      AGENT_STEP_LEASE: ${AGENT_STEP_LEASE:-}
+      KAFKA_BROKERS: ${KAFKA_BROKERS:-kafka:9092}
     depends_on:
       postgres:
         condition: service_healthy
@@ -74,6 +79,59 @@ services:
       - "127.0.0.1:3123:3123"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3123/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  kafka:
+    image: apache/kafka:4.2.2
+    profiles: [agent]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:29093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: [CMD, /opt/kafka/bin/kafka-topics.sh, --bootstrap-server, kafka:9092, --list]
+      interval: 10s
+      timeout: 8s
+      retries: 8
+      start_period: 10s
+
+  agent:
+    profiles: [agent]
+    build:
+      context: .
+      dockerfile: agent/Dockerfile
+    environment:
+      AGENT_SERVICE_TOKEN: ${AGENT_SERVICE_TOKEN:-}
+      KAFKA_BROKERS: ${KAFKA_BROKERS:-kafka:9092}
+      AGENT_TASKS_ENABLED: ${AGENT_TASKS_ENABLED:-false}
+      AGENT_TASK_TOPIC: ${AGENT_TASK_TOPIC:-}
+      AGENT_TASK_GROUP: ${AGENT_TASK_GROUP:-}
+      AGENT_BACKEND_URL: ${AGENT_BACKEND_URL:-http://backend:3123}
+      AGENT_MAX_TURNS: ${AGENT_MAX_TURNS:-}
+      AGENT_RUN_TIMEOUT_MS: ${AGENT_RUN_TIMEOUT_MS:-}
+      AI_GATEWAY_API_KEY: ${AI_GATEWAY_API_KEY:-}
+      AI_GATEWAY_MODEL: ${AI_GATEWAY_MODEL:-}
+      AI_GATEWAY_BASE_URL: ${AI_GATEWAY_BASE_URL:-}
+    depends_on:
+      kafka:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${AGENT_PORT:-3124}:3124"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3124/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -103,6 +161,7 @@ services:
       retries: 10
 
 volumes:
+  kafka-data:
   postgres-data:
 
   milvus-data:

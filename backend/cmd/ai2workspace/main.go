@@ -50,6 +50,10 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("load agent configuration: %w", err)
 	}
+	taskCfg, err := agent.LoadTaskConfig()
+	if err != nil {
+		return fmt.Errorf("load Agent task configuration: %w", err)
+	}
 	assetStorage, err := creation.LoadAssetStorage()
 	if err != nil {
 		return fmt.Errorf("load asset storage: %w", err)
@@ -61,6 +65,13 @@ func run(ctx context.Context) error {
 		return err
 	}
 	defer pool.Close()
+	taskModule, err := agent.NewTasks(pool, taskCfg)
+	if err != nil {
+		return fmt.Errorf("initialize Agent task module: %w", err)
+	}
+	if taskModule != nil {
+		defer taskModule.Close()
+	}
 
 	accounts := identity.New(pool, identity.Config{
 		CookieSecure:    cfg.CookieSecure,
@@ -92,6 +103,7 @@ func run(ctx context.Context) error {
 		Lifecycle:             lifecycle,
 		Background:            &workers,
 		Agent:                 *agentCfg,
+		AgentTasks:            taskModule,
 		AssetStorage:          assetStorage,
 		PlaybackSigningSecret: cfg.PlaybackSigningSecret,
 		PaymentWebhookSecret:  cfg.PaymentWebhookSecret,

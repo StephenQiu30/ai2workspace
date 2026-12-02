@@ -999,4 +999,30 @@ CREATE TABLE studio_remix_submissions (
     UNIQUE(work_id,author_id,revision)
 );
 CREATE INDEX studio_remixes_work ON studio_remix_submissions(work_id,submitted_at DESC);
+CREATE TABLE IF NOT EXISTS agent_tasks (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    request_id text NOT NULL UNIQUE,
+    prompt text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS agent_task_steps (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    task_id uuid NOT NULL UNIQUE REFERENCES agent_tasks(id) ON DELETE CASCADE,
+    status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','running','succeeded','failed')),
+    attempts integer NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 1),
+    claim_token uuid,
+    lease_until timestamptz,
+    result text NOT NULL DEFAULT '',
+    failure text NOT NULL DEFAULT '',
+    finished_at timestamptz
+);
+
+CREATE TABLE IF NOT EXISTS agent_task_outbox (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    step_id uuid NOT NULL UNIQUE REFERENCES agent_task_steps(id) ON DELETE CASCADE,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    published_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS agent_task_outbox_pending ON agent_task_outbox(created_at,id) WHERE published_at IS NULL;
 COMMIT;

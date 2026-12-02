@@ -6,10 +6,10 @@ description: 说明 Pi Agent Core 与 Go 业务进程的边界、授权工具、
 | 项目 | 内容 |
 | --- | --- |
 | 文档 ID | `DES-ai2workspace-agent-module` |
-| 状态 | 2026-11-30 修订。知识库方向已明确，PI 进程协议与模型桥接为待验证设计 |
+| 状态 | 2026-11-30 的私有执行器设计。Go 知识问答的进程协议与模型桥接已按[2026-12-01 验收记录](../plan/013-制作Agent与任务编排实施计划.md)完成隔离联调。根目录独立服务的选型另见[通用智能体服务设计](./022-通用智能体服务目录与编排设计.md)。 |
 | 依据 | [方向变更](../requirement/013-制作Agent与任务编排需求记录.md) · [知识问答 PRD](../prd/012-制作Agent与任务编排产品需求.md) · [项目总体设计](../../01-项目总体设计.md) |
 
-## 1. 当前代码与首版选择
+## 1. 设计时的代码基线与首版选择
 
 Go 单体在 `internal/app` 装配 `agent`，已有模型调用、用量治理、知识来源及版本、课程资料权限、检索和历史引用复核。现有问答跟随 HTTP 请求执行，包含固定联网搜索；它的幂等检查先读内存，数据库里是普通索引。新入口需要按工作区和知识库授权，并持久化问答请求。[模块装配](https://github.com/StephenQiu30/ai2workspace/blob/c990f16127f01f7ae83c09329e67a3991370eabe/backend/internal/app/modules.go#L24) · [现有问答](https://github.com/StephenQiu30/ai2workspace/blob/c990f16127f01f7ae83c09329e67a3991370eabe/backend/internal/agent/application/agent/agent.go#L532) · [引用复核](https://github.com/StephenQiu30/ai2workspace/blob/c990f16127f01f7ae83c09329e67a3991370eabe/backend/internal/agent/application/knowledge/knowledge.go#L816) · [幂等索引](https://github.com/StephenQiu30/ai2workspace/blob/c990f16127f01f7ae83c09329e67a3991370eabe/backend/schema.sql#L622)
 

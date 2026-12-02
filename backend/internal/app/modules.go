@@ -20,6 +20,7 @@ type Options struct {
 	Background            *sync.WaitGroup
 	AssetStorage          creation.AssetStorage
 	Agent                 agent.Config
+	AgentTasks            *agent.TaskModule
 	PlaybackSigningSecret string
 	PaymentWebhookSecret  string
 	SwaggerEnabled        bool
@@ -50,6 +51,12 @@ func New(pool *pgxpool.Pool, accounts *identity.Module, opts Options) *gin.Engin
 	}
 	questions := agent.NewKnowledgeQuestions(pool, agents, rag, accounts.ResolveSession, opts.Lifecycle, background)
 	questions.RegisterRoutes(router)
+	if opts.AgentTasks != nil {
+		opts.AgentTasks.RegisterRoutes(router)
+		if opts.Lifecycle != nil {
+			background.Go(func() { opts.AgentTasks.Run(opts.Lifecycle) })
+		}
+	}
 	if opts.Lifecycle != nil && pool != nil {
 		background.Go(func() { production.RunRenders(opts.Lifecycle) })
 		background.Go(func() { rag.Run(opts.Lifecycle) })
