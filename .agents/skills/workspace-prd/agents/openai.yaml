@@ -1,4 +1,0 @@
-interface:
-  display_name: "项目产品 PRD"
-  short_description: "复用 pm-execution 的 PRD 方法，统一项目目录、需求关联与产品验收交付"
-  default_prompt: "请使用 $workspace-prd，读取并采用 pm-execution:create-prd，为本项目创建或评审 PRD，并保留需求和验收关联。"

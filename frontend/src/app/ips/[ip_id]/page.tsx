@@ -34,17 +34,24 @@ export async function generateMetadata({params}: PageProps): Promise<Metadata> {
 export default async function PublicIPPage({params}: PageProps) {
   const ip = await readPublicIP((await params).ip_id);
   return (
-    <Layout as="article" className="mx-auto max-w-4xl space-y-8 px-4 py-10">
-      <Heading level={1}>{ip ? ip.name || '原创 IP' : 'IP 暂未公开'}</Heading>
+    <Layout as="article" className="portal-reader">
+      <Text as="p" className="text-sm text-muted-foreground">
+        原创 IP 档案
+      </Text>
+      <Heading className="text-4xl/tight font-bold" level={1}>
+        {ip ? ip.name || '原创 IP' : 'IP 暂未公开'}
+      </Heading>
       {ip && (
         <Layout as="section" flow="stack" className="gap-6">
-          <Heading level={2}>已发布作品</Heading>
+          <Heading className="text-xl font-semibold" level={2}>
+            已发布作品
+          </Heading>
           {ip.works.map((work) => (
             <Layout
               as="article"
               key={work.workId}
               flow="stack"
-              className="gap-3"
+              className="gap-3 rounded-xl border border-border p-5"
             >
               <Heading level={3}>
                 <Link

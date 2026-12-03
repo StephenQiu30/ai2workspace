@@ -1,4 +1,0 @@
-interface:
-  display_name: "项目执行计划"
-  short_description: "复用 Superpowers 拆解实施计划，落实工程路径、验证步骤和项目交接记录"
-  default_prompt: "请使用 $workspace-plan，读取并采用 superpowers:writing-plans，将已有规格拆成可实施、可验证的项目计划。"

@@ -1,3 +1,4 @@
+import {PortalAside} from '@/features/incubation/portal_aside';
 import {
   publishedIPPath,
   publishedWorkPath,
@@ -35,8 +36,13 @@ export default async function PublishedWorkPage({
     );
   }
   return (
-    <Layout as="article" className="mx-auto max-w-4xl space-y-8 px-4 py-10">
-      <Heading level={1}>{work.title}</Heading>
+    <Layout as="article" className="portal-reader">
+      <Text as="p" className="text-sm text-muted-foreground">
+        已发布作品 · {work.version}
+      </Text>
+      <Heading className="text-4xl/tight font-bold" level={1}>
+        {work.title}
+      </Heading>
       <Link
         className="text-primary underline"
         href={publishedIPPath(work.publicIpId)}
@@ -44,14 +50,29 @@ export default async function PublishedWorkPage({
         {work.ipName ? work.ipName + ' · IP 专页' : '所属 IP 专页'}
       </Link>
       <Text as="p">{work.intro}</Text>
-      <VideoPlayer
-        className="aspect-video w-full rounded-xl bg-black"
-        controls
-        preload="metadata"
-        src={work.mediaUrl}
-        aria-label={work.title}
-      />
-      <Layout as="section">
+      <Layout className="portal-work-grid">
+        <Layout className="min-w-0">
+          <VideoPlayer
+            className="aspect-video w-full rounded-xl bg-black"
+            controls
+            preload="none"
+            src={work.mediaUrl}
+            aria-label={work.title}
+          />
+        </Layout>
+        <PortalAside title="作品目录">
+          <Layout as="a" href="#breakdown" className="portal-list-link">
+            制作拆解
+          </Layout>
+          <Layout as="a" href="#transcript" className="portal-list-link">
+            对白与字幕
+          </Layout>
+          <Layout as="a" href="#credits" className="portal-list-link">
+            素材署名
+          </Layout>
+        </PortalAside>
+      </Layout>
+      <Layout as="section" id="transcript">
         <Heading level={2}>对白与字幕</Heading>
         <Layout as="ol">
           {work.transcript.map((line, i) => (
@@ -70,7 +91,9 @@ export default async function PublishedWorkPage({
         </Text>
       </Layout>
       <Layout as="section">
-        <Heading level={2}>素材署名</Heading>
+        <Heading id="credits" level={2}>
+          素材署名
+        </Heading>
         {work.credits.map((c) => (
           <Text key={c.credit + ' ' + c.scope} as="p">
             {c.credit} · {c.scope}

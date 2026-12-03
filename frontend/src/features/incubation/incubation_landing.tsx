@@ -1,239 +1,259 @@
-import {
-  publishedIPPath,
-  publishedWorkPath,
-} from '@/features/incubation/public_paths';
-import Link from 'next/link';
-import Image from 'next/image';
-import {ChevronRightIcon} from 'lucide-react';
+import {PortalFeature} from './portal_feature';
+import {PortalAside} from '@/features/incubation/portal_aside';
 import {Layout} from '@/components/layout/layout';
 import {Heading, Text} from '@/components/layout/typography';
+import Image from 'next/image';
+import Link from 'next/link';
+import {
+  ArrowRightIcon,
+  BookOpenIcon,
+  ChevronRightIcon,
+  ClapperboardIcon,
+  LibraryBigIcon,
+  MessageCircleIcon,
+} from 'lucide-react';
+import {Alert, AlertDescription} from '@/components/ui/alert';
+import {Avatar, AvatarFallback} from '@/components/ui/avatar';
+import {Badge} from '@/components/ui/badge';
 import {Button} from '@/components/ui/button';
-import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import {Separator} from '@/components/ui/separator';
+import {getUserInitials, type SessionUser} from '@/lib/auth/roles';
 import {concept} from './concept';
+import {publishedIPPath, publishedWorkPath} from './public_paths';
 
-export function IncubationLanding({featured}: {featured?: Api.Release}) {
-  const workHref = featured ? publishedWorkPath(featured.workId) : undefined;
+const shortcuts = [
+  {label: '制作工作台', href: '/dashboard', Icon: ClapperboardIcon},
+  {label: '我的学习', href: '/learning', Icon: BookOpenIcon},
+  {label: '创作社区', href: '/community', Icon: MessageCircleIcon},
+  {label: '个人资料', href: '/account', Icon: LibraryBigIcon},
+] as const;
+
+export function IncubationLanding({
+  works,
+  user,
+  catalogFailed,
+}: {
+  works: Api.Release[];
+  user: SessionUser | null;
+  catalogFailed: boolean;
+}) {
+  const featured = works[0];
+  const workHref = featured ? publishedWorkPath(featured.workId) : concept.href;
   return (
-    <Layout data-full-width className="bg-card">
-      <Layout
-        as="section"
-        aria-labelledby="incubation-title"
-        className="bg-background"
-      >
-        <Layout
-          flow="grid"
-          className="layout-container items-center gap-6 pt-8 pb-5 md:pt-12 md:pb-10 lg:min-h-[650px] lg:grid-cols-[minmax(0,.76fr)_minmax(0,1fr)] lg:gap-10 lg:px-6 lg:py-16"
-        >
-          <Layout flow="stack" className="items-start gap-5 lg:gap-7">
-            <Text as="p" className="text-sm font-semibold text-primary">
-              学屿原创 IP 孵化中心
-            </Text>
-            <Heading
-              id="incubation-title"
-              level={1}
-              className="text-[clamp(2.125rem,11vw,3.25rem)] leading-[1.2] font-bold lg:text-[clamp(3.5rem,5.25vw,4.6875rem)]"
-            >
-              让一个故事
-              <Text className="block text-primary">成为一部作品</Text>
-            </Heading>
-            <Text
-              as="p"
-              className="max-w-[23em] text-base leading-relaxed text-muted-foreground lg:text-lg"
-            >
-              看原创作品，也看它如何从设定、分镜走到成片。
-            </Text>
-            <Layout
-              flow="row"
-              className="mt-1 flex-wrap items-center gap-4 lg:mt-3"
-            >
-              <Button size="lg" asChild>
-                <Layout as="a" href={workHref ?? '#works'}>
-                  {featured ? '观看' + featured.title : '了解首发 IP'}
-                </Layout>
+    <Layout data-full-width className="portal-home bg-background">
+      <Layout className="layout-container flex flex-col gap-9 pt-4 pb-14 md:gap-11 md:pt-5">
+        <Layout className="portal-columns">
+          <PortalFeature
+            featured={
+              featured && {
+                title: featured.title,
+                intro: featured.intro,
+                workId: featured.workId,
+              }
+            }
+          />
+          <Card surface="muted" className="portal-account border border-border">
+            <CardHeader className="flex flex-col items-center text-center">
+              <Avatar className="size-18 border border-border bg-background p-1">
+                <AvatarFallback>
+                  {user ? (
+                    getUserInitials(user)
+                  ) : (
+                    <Image
+                      src="/design/learnis-mark.svg"
+                      alt=""
+                      width={46}
+                      height={46}
+                    />
+                  )}
+                </AvatarFallback>
+              </Avatar>
+              <CardTitle as="h2" size="section">
+                {user?.nickname || '我的创作空间'}
+              </CardTitle>
+              <CardDescription>
+                {user ? '学屿创作成员' : '登录后继续学习与制作'}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="mt-auto grid grid-cols-4 gap-1 border-t border-border pt-3">
+              {shortcuts.map(({label, href, Icon}) => (
+                <Link href={href} key={href} className="portal-shortcut">
+                  <Icon aria-hidden size={19} />
+                  {label}
+                </Link>
+              ))}
+            </CardContent>
+            <CardFooter className="flex-col items-stretch gap-1">
+              <Separator />
+              <Button asChild variant="ghost" className="self-start">
+                <Link href={user ? '/dashboard' : '/account'}>
+                  {user ? '进入制作工作台' : '登录学屿'}
+                  <ArrowRightIcon data-icon="inline-end" />
+                </Link>
               </Button>
-              <Button size="lg" variant="link" className="px-0" asChild>
-                <Layout
-                  as="a"
-                  href={workHref ? workHref + '#breakdown' : '#production'}
-                >
-                  看制作拆解
-                  <ChevronRightIcon data-icon="inline-end" aria-hidden />
-                </Layout>
-              </Button>
+            </CardFooter>
+          </Card>
+        </Layout>
+
+        <Layout className="portal-columns items-start">
+          <Layout as="section" aria-labelledby="production" className="min-w-0">
+            <Layout className="portal-section-heading">
+              <Heading level={2} id="production" tabIndex={-1}>
+                精选制作拆解
+              </Heading>
+              <Link href={concept.href + '#production-notes'}>
+                完整拆解 <ChevronRightIcon size={15} />
+              </Link>
+            </Layout>
+            <Layout className="portal-study-grid">
+              {concept.breakdown.map(
+                ({title, image, anchor, stage, note, excerpt}) => (
+                  <Layout as="article" key={anchor} className="min-w-0">
+                    <Link
+                      href={concept.href + '#' + anchor}
+                      className="portal-study-heading group"
+                    >
+                      <Layout className="portal-study-art">
+                        <Image src={image} alt="" width={320} height={180} />
+                        <Text>{stage}</Text>
+                      </Layout>
+                      <Heading
+                        level={3}
+                        className="text-base/6 font-semibold group-hover:underline"
+                      >
+                        {title}
+                      </Heading>
+                    </Link>
+                    <Text as="p" className="portal-study-excerpt">
+                      {excerpt}
+                    </Text>
+                    <Text as="p" className="text-sm/7 text-muted-foreground">
+                      {note}
+                    </Text>
+                  </Layout>
+                ),
+              )}
             </Layout>
           </Layout>
-
-          <Layout as="figure" flow="stack" className="min-w-0 gap-2">
-            <Layout className="relative aspect-[358/211] overflow-hidden rounded-2xl bg-canvas-soft lg:aspect-[714/469] lg:rounded-3xl">
+          <PortalAside title="IP 制作专栏">
+            <Link href={concept.href} className="portal-mini-poster">
               <Image
-                src={concept.image.src}
-                alt={concept.image.alt}
+                src={concept.breakdown[1].image}
+                alt=""
                 fill
-                preload
-                sizes="(min-width: 1440px) 714px, (min-width: 1024px) 50vw, 94vw"
+                sizes="(min-width: 1024px) 320px, 100vw"
                 className="object-cover"
               />
-            </Layout>
-            <Text as="figcaption" variant="meta">
-              《{concept.title}》概念插画
-            </Text>
-          </Layout>
-        </Layout>
-      </Layout>
-
-      <Layout
-        as="section"
-        flow="grid"
-        aria-labelledby="works"
-        className="layout-container items-center gap-6 py-12 lg:min-h-[480px] lg:auto-rows-min lg:content-center lg:grid-cols-[minmax(0,1fr)_minmax(0,.74fr)] lg:gap-12 lg:px-6 lg:py-20"
-      >
-        <Layout flow="stack" className="items-start gap-4 lg:gap-7">
-          <Text as="p" className="text-sm font-semibold text-primary">
-            {featured ? '已发布作品' : '首发原创 IP'}
-          </Text>
-          <Heading
-            id="works"
-            level={2}
-            tabIndex={-1}
-            className="text-4xl/none font-bold lg:text-[3.625rem]/tight"
-          >
-            {featured?.ipName || featured?.title || concept.title}
-          </Heading>
-          <Text
-            as="p"
-            className="max-w-[22em] text-base leading-relaxed lg:text-xl"
-          >
-            {featured?.intro ?? concept.synopsis}
-          </Text>
-        </Layout>
-
-        <Card
-          surface="muted"
-          className="gap-3 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:min-h-62 lg:justify-center lg:[--card-spacing:--spacing(8)]"
-        >
-          <CardHeader>
-            <CardTitle as="h3" size="section">
-              {featured ? featured.title : '样片准备中'}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm leading-relaxed text-muted-foreground lg:text-base">
-            {workHref ? (
-              <Link className="text-primary underline" href={workHref}>
-                观看正式成片
-              </Link>
-            ) : (
-              '正式样片开放后，可从此处观看。'
-            )}
-          </CardContent>
-        </Card>
-
-        <Layout className="lg:col-start-1 lg:row-start-2">
-          <Button variant="outline" size="lg" asChild>
-            <Link
-              href={
-                featured ? publishedIPPath(featured.publicIpId) : concept.href
-              }
-            >
-              {featured ? '查看 IP 专页' : '查看 IP 档案'}
+              <Text>雨停之前 · 概念档案</Text>
             </Link>
-          </Button>
-        </Layout>
-      </Layout>
-
-      <Layout
-        as="section"
-        aria-labelledby="production"
-        className="bg-canvas-soft"
-      >
-        <Layout
-          flow="stack"
-          className="layout-container gap-6 py-14 lg:gap-8 lg:px-6 lg:py-24"
-        >
-          <Layout flow="stack" className="gap-3 lg:gap-4">
-            <Text as="p" className="text-sm font-semibold text-primary">
-              制作拆解
-            </Text>
-            <Heading
-              id="production"
-              level={2}
-              tabIndex={-1}
-              className="max-w-[12em] text-3xl/tight font-bold lg:max-w-none lg:text-5xl/tight"
-            >
-              一个镜头，如何被做出来？
-            </Heading>
-            <Text as="p" className="text-base text-muted-foreground lg:text-lg">
-              沿着同一个镜头看创作取舍。
-            </Text>
-          </Layout>
-
-          <Layout flow="grid" className="gap-3 md:grid-cols-3 lg:gap-6">
-            {concept.breakdown.map(({stage, excerpt}) => (
-              <Card
-                key={stage}
-                size="sm"
-                className="gap-2 lg:min-h-36 lg:gap-3 lg:[--card-spacing:--spacing(5)]"
+            {featured && (
+              <Link
+                className="portal-list-link"
+                href={publishedIPPath(featured.publicIpId)}
               >
-                <CardHeader>
-                  <CardTitle as="h3" size="feature">
-                    {stage}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="text-sm leading-relaxed text-muted-foreground lg:text-base">
-                  {excerpt}
-                </CardContent>
-              </Card>
-            ))}
-          </Layout>
-
-          <Layout flow="stack" className="items-start gap-1">
-            <Text as="p" variant="meta">
-              《{concept.title}》制作拆解示例
-            </Text>
-            <Button variant="link" size="lg" className="px-0" asChild>
-              <Link href={`${concept.href}#production-notes`}>
-                查看完整拆解
-                <ChevronRightIcon data-icon="inline-end" aria-hidden />
+                本期 IP 档案 <ChevronRightIcon size={15} />
               </Link>
-            </Button>
-          </Layout>
+            )}
+            {featured && (
+              <Link className="portal-list-link" href={workHref + '#breakdown'}>
+                本期公开拆解 <ChevronRightIcon size={15} />
+              </Link>
+            )}
+            {concept.breakdown.map(({anchor, stage}) => (
+              <Link
+                className="portal-list-link"
+                key={anchor}
+                href={concept.href + '#' + anchor}
+              >
+                {stage}制作手记 <ChevronRightIcon size={15} />
+              </Link>
+            ))}
+            <Link className="portal-list-link" href="/courses">
+              创作学习资源 <ChevronRightIcon size={15} />
+            </Link>
+          </PortalAside>
         </Layout>
-      </Layout>
-
-      <Layout
-        as="section"
-        aria-labelledby="co-create"
-        flow="stack"
-        className="layout-container items-start gap-4 py-12 lg:gap-6 lg:px-6 lg:py-18"
-      >
-        <Heading
-          id="co-create"
-          level={2}
-          className="text-2xl/tight font-bold lg:text-4xl/tight"
-        >
-          围绕同一个故事共创
-        </Heading>
-        <Text
-          as="p"
-          className="text-base leading-relaxed text-muted-foreground lg:text-lg"
-        >
-          {featured
-            ? '进入作品讨论，或查看作品的二创规则。'
-            : '授权题目开放后，可以先阅读规则，再提交自己的分镜。'}
-        </Text>
-        {workHref ? (
-          <Layout flow="row" className="flex-wrap gap-3">
-            <Button asChild variant="outline">
-              <Link href={workHref + '/discussion'}>作品讨论</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href={workHref + '/remixes'}>作品二创</Link>
-            </Button>
+        <Layout className="portal-columns items-start">
+          <Layout as="section" id="works" tabIndex={-1}>
+            <Layout className="portal-section-heading">
+              <Heading level={2}>原创作品</Heading>
+            </Layout>
+            {works.length ? (
+              works.map((w) => (
+                <Layout
+                  key={w.workId}
+                  className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-4"
+                >
+                  <Link
+                    href={publishedWorkPath(w.workId)}
+                    className="font-medium hover:underline"
+                  >
+                    {w.title}
+                  </Link>
+                  <Button asChild variant="link">
+                    <Link href={publishedIPPath(w.publicIpId)}>
+                      查看 IP 档案
+                    </Link>
+                  </Button>
+                </Layout>
+              ))
+            ) : (
+              <Layout className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-4">
+                <Link
+                  href={concept.href}
+                  className="font-medium hover:underline"
+                >
+                  {concept.title}
+                </Link>
+                <Badge variant="secondary">
+                  {catalogFailed ? '概念档案' : '样片准备中'}
+                </Badge>
+              </Layout>
+            )}
+            {catalogFailed && (
+              <Alert>
+                <AlertDescription>
+                  作品目录暂时无法读取。
+                  <Layout as="a" href="/" className="underline">
+                    重新加载
+                  </Layout>
+                </AlertDescription>
+              </Alert>
+            )}
           </Layout>
-        ) : (
-          <Text as="p" className="text-sm text-muted-foreground">
-            共创题目尚未开放
-          </Text>
-        )}
+          <PortalAside title="授权共创" id="co-create">
+            <Text as="p" className="text-sm/6 text-muted-foreground">
+              {featured
+                ? '围绕原作讨论，按题目使用获准素材投稿。'
+                : '共创题目尚未开放，可先阅读首发 IP 的概念档案。'}
+            </Text>
+            {featured ? (
+              <>
+                <Link
+                  className="portal-list-link"
+                  href={workHref + '/discussion'}
+                >
+                  作品讨论 <ChevronRightIcon size={15} />
+                </Link>
+                <Link className="portal-list-link" href={workHref + '/remixes'}>
+                  作品二创 <ChevronRightIcon size={15} />
+                </Link>
+              </>
+            ) : (
+              <Link className="portal-list-link" href={concept.href}>
+                查看 IP 档案 <ChevronRightIcon size={15} />
+              </Link>
+            )}
+          </PortalAside>
+        </Layout>
       </Layout>
     </Layout>
   );

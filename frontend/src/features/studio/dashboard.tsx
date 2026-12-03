@@ -23,12 +23,16 @@ export function DashboardFrame({
   preview?: boolean;
 }) {
   return (
-    <Layout flow="stack" className="gap-6 pt-2 md:gap-10 md:pt-4">
-      <Layout as="header" flow="stack" className="items-start gap-2 md:gap-3">
+    <Layout flow="stack" className="gap-6 pt-2 md:gap-7 md:pt-4">
+      <Layout
+        as="header"
+        flow="stack"
+        className="items-start gap-2 border-b border-border pb-5"
+      >
         <Layout flow="row" className="flex-wrap items-center gap-3">
           <Heading
             level={1}
-            className="text-[1.9375rem]/tight font-bold md:text-[2.75rem]/tight"
+            className="text-3xl/tight font-semibold md:text-4xl/tight"
           >
             制作工作台
           </Heading>

@@ -26,6 +26,7 @@ export const metadata: Metadata = {
     template: `%s · ${brandFullTitle}`,
   },
   description: projectDescription,
+  icons: {icon: '/design/learnis-mark.svg'},
 };
 
 export default async function RootLayout({

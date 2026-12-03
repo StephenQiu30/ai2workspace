@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 
 export default function ConceptPage() {
   return (
-    <Layout as="article" flow="stack" className="mx-auto max-w-5xl gap-8">
+    <Layout as="article" flow="stack" className="mx-auto w-full gap-8 pb-8">
       <Layout>
         <Button asChild variant="link" size="lg" className="px-0">
           <Link href="/#works">
@@ -31,34 +31,45 @@ export default function ConceptPage() {
           </Link>
         </Button>
       </Layout>
-      <Layout as="header" flow="stack" className="items-start gap-4">
-        <Badge variant="secondary">概念档案</Badge>
-        <Heading
-          level={1}
-          className="text-4xl/tight font-bold md:text-6xl/tight"
+      <Layout className="portal-detail-grid">
+        <Layout
+          as="header"
+          flow="stack"
+          className="justify-center items-start gap-4 rounded-xl border border-border bg-canvas-soft p-5 md:p-8"
         >
-          {concept.title}
-        </Heading>
-        <Text
-          as="p"
-          className="text-base leading-relaxed text-muted-foreground md:text-lg"
-        >
-          {concept.synopsis}
-        </Text>
-      </Layout>
-      <Layout as="figure" flow="stack" className="gap-2">
-        <Layout className="relative aspect-video overflow-hidden rounded-2xl bg-canvas-soft">
-          <Image
-            src={concept.image.src}
-            alt={concept.image.alt}
-            fill
-            sizes="(min-width: 1120px) 1024px, 94vw"
-            className="object-cover"
-          />
+          <Badge variant="secondary">概念档案</Badge>
+          <Heading
+            level={1}
+            className="text-4xl/tight font-bold md:text-6xl/tight"
+          >
+            {concept.title}
+          </Heading>
+          <Text
+            as="p"
+            className="text-base leading-relaxed text-muted-foreground md:text-lg"
+          >
+            {concept.synopsis}
+          </Text>
+          <Button asChild>
+            <Layout as="a" href="#production-notes">
+              阅读制作手记
+            </Layout>
+          </Button>
         </Layout>
-        <Text as="figcaption" variant="meta">
-          概念插画 · 样片准备中
-        </Text>
+        <Layout as="figure" flow="stack" className="gap-2">
+          <Layout className="relative aspect-video overflow-hidden rounded-2xl bg-canvas-soft">
+            <Image
+              src={concept.image.src}
+              alt={concept.image.alt}
+              fill
+              sizes="(min-width: 1120px) 1024px, 94vw"
+              className="object-cover"
+            />
+          </Layout>
+          <Text as="figcaption" variant="meta">
+            概念插画 · 样片准备中
+          </Text>
+        </Layout>
       </Layout>
       <Layout
         as="section"
@@ -75,8 +86,13 @@ export default function ConceptPage() {
           制作拆解示例
         </Heading>
         <Layout flow="grid" className="gap-3 md:grid-cols-3">
-          {concept.breakdown.map(({stage, excerpt, note}) => (
-            <Card key={stage}>
+          {concept.breakdown.map(({stage, excerpt, note, anchor}) => (
+            <Card
+              className="border border-border"
+              key={stage}
+              id={anchor}
+              tabIndex={-1}
+            >
               <CardHeader>
                 <CardTitle as="h3">{stage}</CardTitle>
                 <CardDescription>{excerpt}</CardDescription>

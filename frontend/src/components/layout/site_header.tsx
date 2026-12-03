@@ -2,11 +2,13 @@
 
 import {Layout} from '@/components/layout/layout';
 import {Text} from '@/components/layout/typography';
-import {useState} from 'react';
+import {useState, useSyncExternalStore} from 'react';
 import Link from 'next/link';
 import {usePathname, useRouter} from 'next/navigation';
 import {
   BellIcon,
+  MegaphoneIcon,
+  XIcon,
   ClapperboardIcon,
   GraduationCapIcon,
   LogOutIcon,
@@ -59,8 +61,19 @@ interface NavbarProps {
 const PRIMARY_NAV = [
   {
     href: '/',
-    label: '作品',
-    match: (p: string) => p === '/' || p.startsWith('/works/'),
+    label: '首页',
+    match: (p: string) => p === '/',
+  },
+  {
+    href: '/#works',
+    label: '原创作品',
+    match: (p: string) =>
+      p === '/#works' || p.startsWith('/works/') || p.startsWith('/ips/'),
+  },
+  {
+    href: '/#production',
+    label: '制作拆解',
+    match: (p: string) => p === '/#production',
   },
   {
     href: '/community',
@@ -81,6 +94,11 @@ const PRIMARY_NAV = [
   },
 ] as const;
 
+function subscribeToHash(listener: () => void) {
+  window.addEventListener('hashchange', listener);
+  return () => window.removeEventListener('hashchange', listener);
+}
+
 function PrimaryNavigation({
   pathname,
   onNavigate,
@@ -89,6 +107,11 @@ function PrimaryNavigation({
   onNavigate?: () => void;
 }) {
   const mobile = Boolean(onNavigate);
+  const hash = useSyncExternalStore(
+    subscribeToHash,
+    () => window.location.hash,
+    () => '',
+  );
   return (
     <NavigationMenu
       viewport={false}
@@ -106,7 +129,11 @@ function PrimaryNavigation({
         }
       >
         {PRIMARY_NAV.map((item) => {
-          const active = item.match(pathname);
+          const active = item.match(
+            pathname === '/' && ['#works', '#production'].includes(hash)
+              ? pathname + hash
+              : pathname,
+          );
           return (
             <NavigationMenuItem key={item.href}>
               <NavigationMenuLink
@@ -114,16 +141,27 @@ function PrimaryNavigation({
                 active={active}
                 className={cn(
                   'min-h-11 justify-center',
-                  mobile ? 'px-3' : 'px-3.5',
+                  mobile ? 'px-3' : 'px-2 lg:px-3.5',
                 )}
               >
-                <Link
-                  href={item.href}
-                  aria-current={active ? 'page' : undefined}
-                  onNavigate={onNavigate}
-                >
-                  {item.label}
-                </Link>
+                {item.href.includes('#') ? (
+                  <Layout
+                    as="a"
+                    href={item.href}
+                    aria-current={active ? 'location' : undefined}
+                    onClick={onNavigate}
+                  >
+                    {item.label}
+                  </Layout>
+                ) : (
+                  <Link
+                    href={item.href}
+                    aria-current={active ? 'page' : undefined}
+                    onNavigate={onNavigate}
+                  >
+                    {item.label}
+                  </Link>
+                )}
               </NavigationMenuLink>
             </NavigationMenuItem>
           );
@@ -136,6 +174,7 @@ function PrimaryNavigation({
 export function Navbar({initialUser: user}: NavbarProps) {
   const pathname = usePathname() || '/';
   const router = useRouter();
+  const [announcementOpen, setAnnouncementOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -164,6 +203,28 @@ export function Navbar({initialUser: user}: NavbarProps) {
       as="header"
       className="sticky top-0 z-40 bg-card/95 backdrop-blur-xs shadow-[0_1px_0_var(--border)]"
     >
+      {pathname === '/' && announcementOpen && (
+        <Layout className="portal-announcement">
+          <Link href="/works/rain-before">
+            <MegaphoneIcon size={15} aria-hidden />
+            学屿原创 IP 孵化中心
+            <Text className="hidden sm:inline">
+              {' '}
+              · 《雨停之前》概念档案开放阅读
+            </Text>
+            <Text aria-hidden>→</Text>
+          </Link>
+          <Button
+            variant="ghost"
+            size="icon"
+            type="button"
+            onClick={() => setAnnouncementOpen(false)}
+            aria-label="关闭公告"
+          >
+            <XIcon size={16} />
+          </Button>
+        </Layout>
+      )}
       <Layout
         flow="row"
         className="layout-container h-16 items-center gap-4 md:h-[68px] md:gap-6"
@@ -302,7 +363,7 @@ export function Navbar({initialUser: user}: NavbarProps) {
               <Button variant="ghost" size="lg" asChild>
                 <Link href={buildLoginHref(pathname)}>登录</Link>
               </Button>
-              <Button variant="outline" size="lg" asChild>
+              <Button variant="default" size="lg" asChild>
                 <Link href="/dashboard">制作工作台</Link>
               </Button>
             </Layout>
