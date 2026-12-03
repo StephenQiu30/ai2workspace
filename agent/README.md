@@ -34,9 +34,10 @@ Compose 复用项目网络，启动 Agent 与单节点 Kafka，Kafka 数据保�
 | `src/main.ts`、`src/app.module.ts` | 通过 NestFactory 启动 HTTP，AppModule 组合基础设施和运行时模块，向 Nest 注册控制器与服务令牌 Guard。 |
 | `src/infra/` | InfraModule 通过官方 ConfigModule 装载类型化配置，Kafka 探针随 Nest 生命周期关闭。 |
 | `src/transport/http/`、`src/transport/kafka/` | Nest 控制器处理健康检查和运行请求，Guard 验证内部令牌。Kafka 消费入口接收订阅配置、业务处理函数和取消信号。 |
-| `src/agents/`、`src/runtime/`、`src/gateway/` | 助手角色策略、RuntimeModule 提供的 AgentService、Pi 工具循环与 Vercel AI SDK 网关。每次运行保留独立上下文，进程关闭时取消在途请求。 |
+| `src/agents/`、`src/runtime/`、`src/gateway/` | 助手角色策略、RuntimeModule 提供的 AgentService、Pi 工具循环与 Vercel AI SDK 调用侧适配。SDK 通过 `createGateway()` 调用 Vercel AI Gateway 模型网关。每次运行保留独立上下文，进程关闭时取消在途请求。 |
 | `src/orchestration/` | 版本化步骤消息契约，后续承接流程依赖及父子委派。 |
-| `src/tools/`、`src/integrations/`、`skills/` | 已预留业务工具、Go 或 MCP 客户端、角色技能目录。 |
+| `src/tools/`、`src/integrations/` | 业务工具与 Go/MCP 客户端适配（按需接入）。业务授权由资源所属域复核。 |
+| 根目录 `.agents/skills/<skill-id>/` | 标准 Skill 包作者源；只有 frontmatter 标注 `metadata.runtime: ai2workspace-agent` 且审核启用的包会同步到 PostgreSQL，并由 Agent 按需加载固定版本。其他开发助手 Skills 不暴露给产品 Agent。当前筛选、同步、数据库存储和运行时加载尚未实现；设计见 [服务目录与编排](../workspace/content/design/022-通用智能体服务目录与编排设计.md#skill-源同步与按需加载)。 |
 | `tests/`、`tests/integration/`、`tests/evals/` | 协议与配置测试、真实 Kafka 集成测试、业务评测样例目录。 |
 
 `consumeSteps` 从指定消费组的已提交位置恢复，对新组从最早消息开始。消息 key 使用根运行 ID，消息体包含 `version`、`eventId`、`runId`、`stepId`。处理函数应在 Go 持久记录结果后返回。校验失败、业务处理失败或取消时，该条消息可重投。默认主题为 `ai2workspace.agent.steps`，可从订阅配置覆盖。当前启动入口运行 HTTP 和 Kafka 探针，设置 `AGENT_TASKS_ENABLED=true` 后启用正式订阅及 Go 步骤回执。[通用智能体服务设计](../workspace/content/design/022-通用智能体服务目录与编排设计.md)
