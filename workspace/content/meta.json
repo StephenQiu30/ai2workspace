@@ -2,11 +2,15 @@
   "pages": [
     "00-文档导航",
     "03-项目文档与设计规范",
+    "---项目模块---",
+    "...modules",
+    "---跨模块与应用资料---",
+    "research",
     "requirement",
     "design",
     "prd",
     "plan",
-    "research",
+    "---参考---",
     "templates",
     "(history)",
     "..."
