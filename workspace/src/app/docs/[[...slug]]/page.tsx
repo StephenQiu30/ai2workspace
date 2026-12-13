@@ -1,3 +1,4 @@
+import { ModuleIndex } from '@/components/module-index';
 import { source } from '@/lib/source';
 import {
   DocsBody,
@@ -51,6 +52,7 @@ export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
           githubUrl={`https://github.com/${gitConfig.user}/${gitConfig.repo}/blob/${gitConfig.branch}/workspace/${encodeURI(page.path)}`}
         />
       </div>
+      {page.data.moduleIndex && <ModuleIndex />}
       <DocsBody>
         <MDX
           components={getMDXComponents({ a: DocLink })}
