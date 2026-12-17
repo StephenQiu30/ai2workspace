@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/select';
 import {Label} from '@/components/ui/label';
 import {Textarea} from '@/components/ui/textarea';
+import {isAgentServiceDisabledError} from '@/features/assistant/assistant_helpers';
 import {citationHref} from '@/features/studio/knowledge_paths';
 import {
   studioAskKnowledge,
@@ -36,6 +37,7 @@ const messages: Record<string, string> = {
   index_pending: '资料正在建立索引，请稍后重试。',
   index_failed: '资料检索暂不可用，请重试。',
   invalid_answer: '回答的引用未通过核验，请重新提问。',
+  agent_unavailable: '独立智能体服务未启用或暂不可用，仍可检索和阅读原文。',
   model_unavailable: '问答模型尚不可用。',
   budget_denied: '可用额度或调用限额不足，仍可检索和阅读原文。',
   usage_reconciled: '本次用量已核对，可重新提问。',
@@ -60,8 +62,14 @@ function QuestionsForm({workspaceId, ipId, workId}: Scope) {
     const ctrl = new AbortController();
     studioListQuestions({workspaceId, ipId, workId}, {signal: ctrl.signal})
       .then(setHistory)
-      .catch(() => {
-        if (!ctrl.signal.aborted) setError('暂时无法读取问答历史。');
+      .catch((err: unknown) => {
+        if (!ctrl.signal.aborted) {
+          setError(
+            isAgentServiceDisabledError(err)
+              ? '当前环境未启用智能体服务，仍可检索和阅读原文。'
+              : '暂时无法读取问答历史。',
+          );
+        }
       });
     return () => ctrl.abort();
   }, [workspaceId, ipId, workId, reload]);
@@ -82,10 +90,14 @@ function QuestionsForm({workspaceId, ipId, workId}: Scope) {
         setView(row);
         setError('');
         if (row.state === 'running') poll = setTimeout(read, 700);
-      } catch {
+      } catch (err: unknown) {
         if (ctrl.signal.aborted || current !== version) return;
         setView(undefined);
-        setError('暂时无法读取这次回答。');
+        setError(
+          isAgentServiceDisabledError(err)
+            ? '当前环境未启用智能体服务，仍可检索和阅读原文。'
+            : '暂时无法读取这次回答。',
+        );
       }
     }
     void read();
@@ -118,8 +130,12 @@ function QuestionsForm({workspaceId, ipId, workId}: Scope) {
       setSelected(result.id);
       setQuestion('');
       setReload((v) => v + 1);
-    } catch {
-      setError('提问未确认，请重试。');
+    } catch (err: unknown) {
+      setError(
+        isAgentServiceDisabledError(err)
+          ? '当前环境未启用智能体服务，仍可检索和阅读原文。'
+          : '提问未确认，请重试。',
+      );
     } finally {
       setSending(false);
     }

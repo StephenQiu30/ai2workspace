@@ -25,8 +25,6 @@ func TestLoadProviderEnv(t *testing.T) {
 	t.Setenv("OPENROUTER_API_KEY", "or-key")
 	t.Setenv("VOLCENGINE_API_KEY", "vc-key")
 	t.Setenv("OPENAI_API_KEY", "oa-key")
-	t.Setenv("SEARCH_API_URL", "https://search.example.com/query")
-	t.Setenv("SEARCH_API_KEY", "search-key")
 
 	cfg, err := providerapi.LoadConfig()
 	if err != nil {
@@ -37,8 +35,5 @@ func TestLoadProviderEnv(t *testing.T) {
 	}
 	if cfg.DeepSeek.APIKey != "ds-key" || cfg.OpenRouter.APIKey != "or-key" || cfg.Volcengine.APIKey != "vc-key" || cfg.OpenAI.APIKey != "oa-key" {
 		t.Fatalf("expected all 4 provider API keys loaded")
-	}
-	if cfg.SearchAPIURL != "https://search.example.com/query" || cfg.SearchAPIKey != "search-key" {
-		t.Fatalf("expected search config loaded")
 	}
 }

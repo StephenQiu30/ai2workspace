@@ -4,12 +4,7 @@ import {Layout} from '@/components/layout/layout';
 import Link from 'next/link';
 import {usePathname} from 'next/navigation';
 import {Button} from '@/components/ui/button';
-import {
-  canManageCourses,
-  canManageKnowledge,
-  isAdmin,
-  type SessionUser,
-} from '@/lib/auth/roles';
+import {canManageCourses, isAdmin, type SessionUser} from '@/lib/auth/roles';
 
 export interface ManageNavProps {
   user: SessionUser | null;
@@ -23,11 +18,9 @@ interface NavItem {
 
 const MANAGE_ITEMS: readonly NavItem[] = [
   {href: '/manage/courses', label: '课程管理', visible: canManageCourses},
-  {href: '/manage/knowledge', label: '知识库管理', visible: canManageKnowledge},
   {href: '/manage/accounts', label: '账号管理', visible: isAdmin},
   {href: '/manage/refunds', label: '退款处理', visible: isAdmin},
   {href: '/manage/reports', label: '内容举报', visible: isAdmin},
-  {href: '/manage/agents', label: 'Agent 管理', visible: isAdmin},
   {href: '/manage/ai-usage', label: '模型与费用', visible: isAdmin},
 ];
 

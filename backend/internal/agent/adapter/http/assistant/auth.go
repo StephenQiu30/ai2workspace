@@ -14,7 +14,6 @@ var (
 	ErrUnauthorized     = errors.New("valid authenticated session required")
 	ErrAccountSuspended = errors.New("account is suspended")
 	ErrForbidden        = errors.New("insufficient permissions")
-	ErrEmailNotVerified = errors.New("verified email is required to use assistant chat")
 )
 
 // Actor represents a verified caller resolved from an opaque session via the identity service.
@@ -42,16 +41,6 @@ func (a *Actor) HasRole(role string) bool {
 // IsAdmin returns true when the actor holds the admin role.
 func (a *Actor) IsAdmin() bool {
 	return a.HasRole("admin")
-}
-
-// IsInstructor returns true when the actor holds the instructor role.
-func (a *Actor) IsInstructor() bool {
-	return a.HasRole("instructor")
-}
-
-// CanManageKnowledge returns true when the actor is an admin or instructor.
-func (a *Actor) CanManageKnowledge() bool {
-	return a.IsAdmin() || a.IsInstructor()
 }
 
 // SessionResolver resolves an opaque ai2_session cookie into a verified Actor.
@@ -90,30 +79,6 @@ func (m *Handler) requireAdmin(c *gin.Context) (*Actor, bool) {
 	}
 	if !actor.IsAdmin() {
 		c.JSON(http.StatusForbidden, ErrorResponse{Code: http.StatusForbidden, Message: "admin role required"})
-		return nil, false
-	}
-	return actor, true
-}
-
-func (m *Handler) requireKnowledgeMaintainer(c *gin.Context) (*Actor, bool) {
-	actor, ok := m.authenticate(c)
-	if !ok {
-		return nil, false
-	}
-	if !actor.CanManageKnowledge() {
-		c.JSON(http.StatusForbidden, ErrorResponse{Code: http.StatusForbidden, Message: "admin or instructor role required"})
-		return nil, false
-	}
-	return actor, true
-}
-
-func (m *Handler) requireVerifiedLearner(c *gin.Context) (*Actor, bool) {
-	actor, ok := m.authenticate(c)
-	if !ok {
-		return nil, false
-	}
-	if !actor.EmailVerified {
-		c.JSON(http.StatusForbidden, ErrorResponse{Code: http.StatusForbidden, Message: ErrEmailNotVerified.Error()})
 		return nil, false
 	}
 	return actor, true

@@ -53,7 +53,6 @@ func New(pool *pgxpool.Pool, accounts *identity.Module, opts Options) *gin.Engin
 		Lifecycle:      opts.Lifecycle,
 		Background:     background,
 		ResolveSession: accounts.ResolveSession,
-		CourseAccess:   courses.KnowledgeAccess,
 		Production:     production,
 	})
 	if opts.Lifecycle != nil && pool != nil {

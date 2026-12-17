@@ -7,7 +7,6 @@ import (
 
 	memoryhttp "github.com/StephenQiu30/ai2workspace/backend/internal/agent/adapter/http/memory"
 	memorypg "github.com/StephenQiu30/ai2workspace/backend/internal/agent/adapter/postgres/memory"
-	knowledgeapp "github.com/StephenQiu30/ai2workspace/backend/internal/agent/application/knowledge"
 	memoryapp "github.com/StephenQiu30/ai2workspace/backend/internal/agent/application/memory"
 	"github.com/StephenQiu30/ai2workspace/backend/internal/creation"
 	"github.com/StephenQiu30/ai2workspace/backend/internal/identity"
@@ -23,7 +22,6 @@ type RuntimeDeps struct {
 	Lifecycle      context.Context
 	Background     *sync.WaitGroup
 	ResolveSession identity.SessionResolver
-	CourseAccess   knowledgeapp.UserAccessChecker
 	Production     *creation.Module
 }
 
@@ -43,7 +41,7 @@ func Mount(router *gin.Engine, deps RuntimeDeps) {
 	}
 
 	rag := NewProductionRAG(deps.Pool, deps.Production, deps.Config)
-	agents := New(deps.Pool, deps.Config, deps.ResolveSession, deps.CourseAccess)
+	agents := New(deps.Pool, deps.Config, deps.ResolveSession)
 	agents.RegisterRoutes(router)
 	RegisterKnowledgeRoutes(router, rag, deps.ResolveSession)
 
@@ -77,4 +75,5 @@ func registerDisabledRoutes(router gin.IRouter) {
 	router.Any("/api/studio/workspaces/:workspaceId/ips/:ipId/knowledge/*path", disabled)
 	router.Any("/api/works/:workId/knowledge/*path", disabled)
 	router.Any("/api/works/:workId/remix/knowledge/*path", disabled)
+	router.Any("/internal/agent/*path", disabled)
 }

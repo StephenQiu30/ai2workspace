@@ -12,10 +12,6 @@ var (
 	ErrProviderNotConfigured = errors.New("model provider API key is not configured")
 	ErrModelGenerationFailed = errors.New("model generation failed")
 	ErrOutputLimitExceeded   = errors.New("requested maxTokens exceeds model output limit")
-	ErrSearchNotConfigured   = errors.New("search provider URL is not configured")
-	ErrSearchTimeout         = errors.New("search attempt timed out")
-	ErrSearchAuthFailed      = errors.New("search provider authentication failed")
-	ErrSearchFailed          = errors.New("search execution failed")
 )
 
 // ModelInfo defines an allowed model, its pricing version, validity window, and capabilities.

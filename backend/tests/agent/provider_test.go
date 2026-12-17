@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -129,67 +128,5 @@ func TestProvider_UnconfiguredRejectsWhenSimulationDisabledAndPriceExpiration(t 
 		Messages:   []providerdomain.ModelMessage{{Role: "user", Content: "hi"}},
 	}); !errors.Is(err, providerdomain.ErrModelPriceExpired) {
 		t.Fatalf("expected ErrModelPriceExpired, got %v", err)
-	}
-}
-
-func TestSearchEngine_RealHTTPAndRetryPolicy(t *testing.T) {
-	ctx := context.Background()
-
-	// 1. Transient 503 then 200 -> retries once and succeeds
-	var attempts atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		n := attempts.Add(1)
-		if n == 1 {
-			w.WriteHeader(http.StatusServiceUnavailable)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{
-			"results": []map[string]any{
-				{"title": "Go Docs", "url": "https://go.dev", "snippet": "Go concurrency docs", "score": 0.99},
-			},
-		})
-	}))
-	defer srv.Close()
-
-	eng := providerapi.NewSearchEngineWithOptions(providerapi.SearchEngineOptions{
-		APIURL: srv.URL,
-		APIKey: "search-secret",
-	})
-	res, err := eng.Search(ctx, "go concurrency")
-	if err != nil || res.Status != "success" || res.Attempts != 2 || len(res.Results) != 1 {
-		t.Fatalf("expected retry success on attempt 2, got res=%+v err=%v", res, err)
-	}
-
-	// 2. 401 Auth failure -> NO retry (attempts == 1)
-	var authAttempts atomic.Int32
-	authSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		authAttempts.Add(1)
-		w.WriteHeader(http.StatusUnauthorized)
-	}))
-	defer authSrv.Close()
-
-	authEng := providerapi.NewSearchEngineWithOptions(providerapi.SearchEngineOptions{APIURL: authSrv.URL})
-	_, err = authEng.Search(ctx, "go")
-	if !errors.Is(err, providerdomain.ErrSearchAuthFailed) || authAttempts.Load() != 1 {
-		t.Fatalf("expected single-attempt ErrSearchAuthFailed, got attempts=%d err=%v", authAttempts.Load(), err)
-	}
-
-	// 3. Invalid JSON -> failed (NOT zero_results!)
-	badJSONSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("not-valid-json"))
-	}))
-	defer badJSONSrv.Close()
-	badEng := providerapi.NewSearchEngineWithOptions(providerapi.SearchEngineOptions{APIURL: badJSONSrv.URL})
-	badRes, err := badEng.Search(ctx, "go")
-	if err == nil || badRes.Status != "failed" {
-		t.Fatalf("expected invalid JSON to fail, got res=%+v err=%v", badRes, err)
-	}
-
-	// 4. Unconfigured without simulation -> ErrSearchNotConfigured
-	unconfEng := providerapi.NewSearchEngineWithOptions(providerapi.SearchEngineOptions{AllowLocalSimulation: false})
-	if _, err := unconfEng.Search(ctx, "go"); !errors.Is(err, providerdomain.ErrSearchNotConfigured) {
-		t.Fatalf("expected ErrSearchNotConfigured, got %v", err)
 	}
 }

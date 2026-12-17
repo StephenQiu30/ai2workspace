@@ -45,16 +45,6 @@ export function canManageCourses(
   return isAdmin(user) || isInstructor(user);
 }
 
-export function canManageKnowledge(
-  user: SessionUser | null | undefined,
-): boolean {
-  return isAdmin(user) || isInstructor(user);
-}
-
-export function canManageAgents(user: SessionUser | null | undefined): boolean {
-  return isAdmin(user);
-}
-
 export function getUserInitials(user: SessionUser): string {
   const label = (user.nickname || user.email || '学').trim();
   return label.slice(0, 1).toUpperCase();

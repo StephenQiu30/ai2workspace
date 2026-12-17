@@ -4,8 +4,6 @@ import {Geist, Geist_Mono} from 'next/font/google';
 import {BasicLayout} from '@/components/layout/basic_layout';
 import {Toaster} from '@/components/ui/sonner';
 import {TooltipProvider} from '@/components/ui/tooltip';
-import {AssistantProvider} from '@/features/assistant/assistant_context';
-import {FloatingAssistant} from '@/features/assistant/floating_assistant';
 import {getServerSession} from '@/lib/auth/session';
 import {brandFullTitle, projectDescription} from '@/lib/project';
 import './globals.css';
@@ -43,11 +41,8 @@ export default async function RootLayout({
     >
       <body className="min-h-screen bg-background font-sans text-foreground antialiased">
         <TooltipProvider>
-          <AssistantProvider>
-            <BasicLayout user={user}>{children}</BasicLayout>
-            <FloatingAssistant initialUser={user} />
-            <Toaster position="top-center" />
-          </AssistantProvider>
+          <BasicLayout user={user}>{children}</BasicLayout>
+          <Toaster position="top-center" />
         </TooltipProvider>
       </body>
     </html>

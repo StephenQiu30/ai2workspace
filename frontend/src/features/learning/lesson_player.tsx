@@ -16,7 +16,6 @@ import {
   MessageSquareIcon,
   PlayCircleIcon,
   RefreshCwIcon,
-  SparklesIcon,
 } from 'lucide-react';
 import {
   Accordion,
@@ -61,7 +60,6 @@ import {
 import {Spinner} from '@/components/ui/spinner';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {TiptapRenderer} from '@/components/editor/tiptap_renderer';
-import {useAssistantContext} from '@/features/assistant/assistant_context';
 import {
   flattenCourseLessons,
   formatDurationSeconds,
@@ -101,8 +99,6 @@ export function LessonPlayer({
   discussions = [],
   user = null,
 }: LessonPlayerProps) {
-  const {openWithCourse} = useAssistantContext();
-
   const isVideo = lessonType !== 'article';
   const courseTitle = course?.title || '课程学习';
   const sortedSections = sortSectionsAndLessons(course?.sections);
@@ -295,13 +291,6 @@ export function LessonPlayer({
       videoRef.current.currentTime = savedPosition;
       void videoRef.current.play();
     }
-  }
-
-  function handleOpenAssistant() {
-    openWithCourse({
-      courseId,
-      courseTitle,
-    });
   }
 
   const defaultOpenSections = sortedSections.map(
@@ -632,16 +621,6 @@ export function LessonPlayer({
             </SheetContent>
           </Sheet>
 
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={handleOpenAssistant}
-          >
-            <SparklesIcon data-icon="inline-start" />
-            向学屿助手提问
-          </Button>
-
           <Button asChild variant="ghost" size="sm">
             <Link href={`/courses/${courseId}`}>返回课程详情</Link>
           </Button>
@@ -694,15 +673,6 @@ export function LessonPlayer({
                   课程讨论 ({discussions.length})
                 </TabsTrigger>
               </TabsList>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handleOpenAssistant}
-              >
-                <SparklesIcon data-icon="inline-start" />
-                召唤 AI 助教解析本课
-              </Button>
             </Layout>
 
             <TabsContent value="notes">
@@ -720,7 +690,7 @@ export function LessonPlayer({
                   ) : (
                     <Text as="p" variant="body">
                       {course.description?.trim() ||
-                        '本课时暂未附加额外图文讲义。遇到疑问可随时点击右上角“向学屿助手提问”，或在课程讨论区与讲师、同学交流。'}
+                        '本课时暂未附加额外图文讲义。遇到疑问可在课程讨论区与讲师、同学交流。'}
                     </Text>
                   )}
                 </CardContent>

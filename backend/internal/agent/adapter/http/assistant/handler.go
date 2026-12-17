@@ -2,29 +2,23 @@ package assistant
 
 import (
 	providerapi "github.com/StephenQiu30/ai2workspace/backend/internal/agent/adapter/provider"
-	agentapp "github.com/StephenQiu30/ai2workspace/backend/internal/agent/application/agent"
-	knowledgeapp "github.com/StephenQiu30/ai2workspace/backend/internal/agent/application/knowledge"
 	usageapp "github.com/StephenQiu30/ai2workspace/backend/internal/agent/application/usage"
 )
 
-// Handler serves the Agent HTTP API.
+// Handler serves the Agent governance and model catalog HTTP API.
 type Handler struct {
-	audit            QuestionAuditStore
-	sessionResolver  SessionResolver
-	usageService     *usageapp.Service
-	knowledgeService *knowledgeapp.Service
-	modelClient      *providerapi.Client
-	agentService     *agentapp.Service
+	audit           QuestionAuditStore
+	sessionResolver SessionResolver
+	usageService    *usageapp.Service
+	modelClient     *providerapi.Client
 }
 
-// NewHandler connects the Agent services to the HTTP API.
-func NewHandler(resolve SessionResolver, usage *usageapp.Service, knowledge *knowledgeapp.Service, model *providerapi.Client, agent *agentapp.Service, audit QuestionAuditStore) *Handler {
+// NewHandler connects the Agent governance services to the HTTP API.
+func NewHandler(resolve SessionResolver, usage *usageapp.Service, model *providerapi.Client, audit QuestionAuditStore) *Handler {
 	return &Handler{
-		audit:            audit,
-		sessionResolver:  resolve,
-		usageService:     usage,
-		knowledgeService: knowledge,
-		modelClient:      model,
-		agentService:     agent,
+		audit:           audit,
+		sessionResolver: resolve,
+		usageService:    usage,
+		modelClient:     model,
 	}
 }

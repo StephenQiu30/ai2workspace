@@ -46,7 +46,6 @@ import {
 } from '@/components/ui/sheet';
 import {
   canManageCourses,
-  canManageKnowledge,
   getUserInitials,
   isAdmin,
   type SessionUser,
@@ -180,8 +179,7 @@ export function Navbar({initialUser: user}: NavbarProps) {
 
   const adminUser = isAdmin(user);
   const courseManager = canManageCourses(user);
-  const knowledgeManager = canManageKnowledge(user);
-  const hasAnyManageAccess = adminUser || courseManager || knowledgeManager;
+  const hasAnyManageAccess = adminUser || courseManager;
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -314,14 +312,6 @@ export function Navbar({initialUser: user}: NavbarProps) {
                             </Link>
                           </DropdownMenuItem>
                         ) : null}
-                        {knowledgeManager ? (
-                          <DropdownMenuItem asChild>
-                            <Link href="/manage/knowledge">
-                              <Settings2Icon />
-                              知识库管理
-                            </Link>
-                          </DropdownMenuItem>
-                        ) : null}
                         {adminUser ? (
                           <>
                             <DropdownMenuItem asChild>
@@ -329,9 +319,6 @@ export function Navbar({initialUser: user}: NavbarProps) {
                             </DropdownMenuItem>
                             <DropdownMenuItem asChild>
                               <Link href="/manage/reports">内容举报</Link>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem asChild>
-                              <Link href="/manage/agents">Agent 管理</Link>
                             </DropdownMenuItem>
                             <DropdownMenuItem asChild>
                               <Link href="/manage/ai-usage">模型用量</Link>
@@ -451,17 +438,6 @@ export function Navbar({initialUser: user}: NavbarProps) {
                             </Button>
                           </SheetClose>
                         ) : null}
-                        {knowledgeManager ? (
-                          <SheetClose asChild>
-                            <Button
-                              asChild
-                              variant="ghost"
-                              className="min-h-11 justify-start"
-                            >
-                              <Link href="/manage/knowledge">知识库管理</Link>
-                            </Button>
-                          </SheetClose>
-                        ) : null}
                         {adminUser ? (
                           <>
                             <SheetClose asChild>
@@ -480,15 +456,6 @@ export function Navbar({initialUser: user}: NavbarProps) {
                                 className="min-h-11 justify-start"
                               >
                                 <Link href="/manage/reports">内容举报</Link>
-                              </Button>
-                            </SheetClose>
-                            <SheetClose asChild>
-                              <Button
-                                asChild
-                                variant="ghost"
-                                className="min-h-11 justify-start"
-                              >
-                                <Link href="/manage/agents">Agent 管理</Link>
                               </Button>
                             </SheetClose>
                             <SheetClose asChild>

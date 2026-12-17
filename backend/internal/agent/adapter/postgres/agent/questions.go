@@ -6,6 +6,7 @@ import (
 
 	app "github.com/StephenQiu30/ai2workspace/backend/internal/agent/application/agent"
 	k "github.com/StephenQiu30/ai2workspace/backend/internal/agent/application/knowledge"
+	usagedomain "github.com/StephenQiu30/ai2workspace/backend/internal/agent/domain/usage"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -60,7 +61,7 @@ func (s *Questions) Finish(ctx context.Context, id, state, stage string, claims 
 	if pins == nil {
 		pins = []k.EvidencePin{}
 	}
-	_, err := s.db.Exec(ctx, `UPDATE knowledge_question_runs SET state=CASE WHEN cancel_requested THEN 'cancelled' WHEN $2='usage_pending' AND EXISTS(SELECT 1 FROM ai_budget_reconciliations WHERE reservation_id='pi_'||knowledge_question_runs.id::text AND state='resolved') THEN 'usage_reconciled' ELSE $2 END,stage=$3,claims=CASE WHEN cancel_requested THEN '[]'::jsonb ELSE $4::jsonb END,evidence_pins=$5 WHERE id=$1 AND state='running'`, id, state, stage, claims, pins)
+	_, err := s.db.Exec(ctx, `UPDATE knowledge_question_runs SET state=CASE WHEN cancel_requested THEN 'cancelled' WHEN $2='usage_pending' AND EXISTS(SELECT 1 FROM ai_budget_reconciliations WHERE reservation_id=$6||knowledge_question_runs.id::text AND state='resolved') THEN 'usage_reconciled' ELSE $2 END,stage=$3,claims=CASE WHEN cancel_requested THEN '[]'::jsonb ELSE $4::jsonb END,evidence_pins=$5 WHERE id=$1 AND state='running'`, id, state, stage, claims, pins, usagedomain.KnowledgeReservationPrefix)
 	return err
 }
 func (s *Questions) Interrupted(ctx context.Context) ([]string, error) {

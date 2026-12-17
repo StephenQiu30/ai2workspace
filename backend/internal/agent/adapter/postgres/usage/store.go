@@ -129,7 +129,7 @@ func (st *Store) InsertReservation(ctx context.Context, r *usagedomain.Reservati
 }
 
 // Resolve commits the receipt and the released risk hold together. Only one
-// dispatched Pi attempt can be unknown: its run stops before another dispatch.
+// dispatched knowledge model attempt can be unknown: its run stops before another dispatch.
 func (st *Store) Resolve(ctx context.Context, r *usagedomain.Reservation, item *usagedomain.ReconciliationItem) error {
 	tx, err := st.pool.Begin(ctx)
 	if err != nil {
@@ -147,7 +147,7 @@ func (st *Store) Resolve(ctx context.Context, r *usagedomain.Reservation, item *
 	if err != nil {
 		return err
 	}
-	if runID, ok := strings.CutPrefix(r.ID, "pi_"); ok {
+	if runID, ok := strings.CutPrefix(r.ID, usagedomain.KnowledgeReservationPrefix); ok {
 		_, err = tx.Exec(ctx, `UPDATE knowledge_model_attempts SET state='known',cost_cents=$2 WHERE run_id=$1 AND state IN ('unknown','sent')`, runID, item.ResolvedCents)
 		if err != nil {
 			return err

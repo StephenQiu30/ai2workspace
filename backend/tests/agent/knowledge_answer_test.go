@@ -300,7 +300,7 @@ func TestKnowledgeQuestionSettlement(t *testing.T) {
 		t.Fatal(v)
 	}
 	recs := budget.ListReconciliations(t.Context())
-	if len(recs) != 1 || recs[0].ReservationID != "pi_"+v.ID || recs[0].UnknownCents <= 0 {
+	if len(recs) != 1 || recs[0].ReservationID != ud.KnowledgeReservationPrefix+v.ID || recs[0].UnknownCents <= 0 {
 		t.Fatal(recs)
 	}
 	if _, err := budget.ResolveReconciliation(t.Context(), recs[0].ID, 3, "loopback receipt"); err != nil {
@@ -338,7 +338,7 @@ func TestKnowledgeQuestionSettlement(t *testing.T) {
 	if cancelled.State != "cancelled" || len(cancelled.Attempts) != 1 {
 		t.Fatal(cancelled)
 	}
-	hold, err := budget.GetReservation("pi_" + slow.ID)
+	hold, err := budget.GetReservation(ud.KnowledgeReservationPrefix + slow.ID)
 	if err != nil || (hold.State != ud.StatePendingReconciliation && hold.ActualCents != 2) {
 		t.Fatal(hold, err)
 	}
@@ -373,7 +373,7 @@ func TestKnowledgeRunRecoverSent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := budget.ReserveNamed(t.Context(), "pi_"+row.ID, f.scope.UserID, ud.PurposeAgentChat, 12); err != nil {
+	if _, err := budget.ReserveNamed(t.Context(), ud.KnowledgeReservationPrefix+row.ID, f.scope.UserID, ud.PurposeAgentChat, 12); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.BeginAttempt(t.Context(), row.ID, app.ModelAttempt{Ordinal: 1, Estimate: 4, Provider: "deepseek", Model: "deepseek-chat", PriceVersion: "v1"}); err != nil {

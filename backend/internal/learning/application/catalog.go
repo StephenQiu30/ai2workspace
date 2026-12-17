@@ -58,11 +58,6 @@ func (c *Catalog) DiscussionAccess(ctx context.Context, courseID, userID string)
 	return c.checkAccess(ctx, userID, courseID, "discussion")
 }
 
-// KnowledgeAccess reports whether the user can access course knowledge.
-func (c *Catalog) KnowledgeAccess(ctx context.Context, userID, courseID string) (bool, error) {
-	return c.checkAccess(ctx, userID, courseID, "knowledge")
-}
-
 func (c *Catalog) checkAccess(ctx context.Context, userID, courseID, purpose string) (bool, error) {
 	course, err := c.courseStore.GetCourse(ctx, courseID)
 	if errors.Is(err, coursesdomain.ErrCourseNotFound) {

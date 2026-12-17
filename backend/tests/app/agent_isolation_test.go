@@ -51,12 +51,14 @@ func TestBackendRunsIndependentlyWhenAgentDisabled(t *testing.T) {
 		method string
 		path   string
 	}{
-		{http.MethodGet, "/api/assistant/agents"},
-		{http.MethodPost, "/api/assistant/sessions"},
+		{http.MethodGet, "/api/assistant/governance/summary"},
+		{http.MethodGet, "/api/assistant/models"},
 		{http.MethodPost, "/api/studio/workspaces/ws1/ips/ip1/knowledge/search"},
 		{http.MethodPost, "/api/studio/workspaces/ws1/ips/ip1/knowledge/questions"},
 		{http.MethodPost, "/api/works/w1/knowledge/search"},
 		{http.MethodPost, "/api/works/w1/remix/knowledge/search"},
+		{http.MethodPost, "/internal/agent/memories/recall"},
+		{http.MethodPost, "/internal/agent/tasks"},
 	} {
 		req := httptest.NewRequest(tc.method, tc.path, nil)
 		resp := httptest.NewRecorder()

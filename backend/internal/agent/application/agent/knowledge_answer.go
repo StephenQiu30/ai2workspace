@@ -58,7 +58,7 @@ func (q *Questions) run(ctx context.Context, scope k.ProductionScope, row Stored
 		if turnLimit == 0 {
 			err = ud.ErrSingleRequestBudgetExceeded
 		} else {
-			_, err = q.usage.ReserveNamed(ctx, "pi_"+row.ID, scope.UserID, ud.PurposeAgentChat, estimate*turnLimit)
+			_, err = q.usage.ReserveNamed(ctx, ud.KnowledgeReservationPrefix+row.ID, scope.UserID, ud.PurposeAgentChat, estimate*turnLimit)
 		}
 	}
 	if err != nil {

@@ -27,8 +27,6 @@ type Config struct {
 	OpenRouter           Endpoint
 	Volcengine           Endpoint
 	OpenAI               Endpoint
-	SearchAPIURL         string
-	SearchAPIKey         string
 	AllowLocalSimulation bool
 }
 
@@ -77,8 +75,6 @@ func LoadConfig() (*Config, error) {
 			APIKey:  strings.TrimSpace(os.Getenv("OPENAI_API_KEY")),
 			BaseURL: strings.TrimRight(envOrDefault("OPENAI_BASE_URL", "https://api.openai.com/v1"), "/"),
 		},
-		SearchAPIURL:         strings.TrimSpace(os.Getenv("SEARCH_API_URL")),
-		SearchAPIKey:         strings.TrimSpace(os.Getenv("SEARCH_API_KEY")),
 		AllowLocalSimulation: allowSimulation,
 	}, nil
 }

@@ -5,6 +5,7 @@ import {Button} from '@/components/ui/button';
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
 import {Layout} from '@/components/layout/layout';
 import {Text} from '@/components/layout/typography';
+import {isAgentServiceDisabledError} from '@/features/assistant/assistant_helpers';
 import {assistantQuestionAudit} from '@/services/generated/api/governance';
 
 const stages: Record<string, string> = {
@@ -34,6 +35,7 @@ const states: Record<string, string> = {
   index_pending: '索引准备中',
   index_failed: '检索失败',
   invalid_answer: '引文无效',
+  agent_unavailable: '智能体服务不可用',
   model_unavailable: '模型不可用',
   budget_denied: '额度受限',
   usage_pending: '用量待核对',
@@ -64,9 +66,13 @@ export function QuestionAudit() {
             try {
               setRows(await assistantQuestionAudit());
               setError('');
-            } catch {
+            } catch (err: unknown) {
               setRows(undefined);
-              setError('暂时无法读取运行记录。');
+              setError(
+                isAgentServiceDisabledError(err)
+                  ? '当前环境未启用智能体服务。'
+                  : '暂时无法读取运行记录。',
+              );
             } finally {
               setBusy(false);
             }

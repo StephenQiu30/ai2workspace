@@ -243,7 +243,7 @@ func (q *Questions) finalize(ctx context.Context, id, state, stage string, claim
 	if err != nil {
 		return err
 	}
-	holdID := "pi_" + id
+	holdID := ud.KnowledgeReservationPrefix + id
 	hold, err := q.usage.GetReservation(holdID)
 	if err != nil && !errors.Is(err, ud.ErrReservationNotFound) {
 		return err
@@ -267,7 +267,7 @@ func (q *Questions) finalize(ctx context.Context, id, state, stage string, claim
 	return q.store.Finish(ctx, id, state, stage, claims, pins)
 }
 
-// Wait drains active subprocesses and persisted model receipts at shutdown.
+// Wait drains active knowledge runs and persisted model receipts at shutdown.
 func (q *Questions) Wait() {
 	q.mu.Lock()
 	q.closing = true

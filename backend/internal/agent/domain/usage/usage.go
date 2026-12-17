@@ -30,6 +30,9 @@ type ReservationPurpose string
 const (
 	PurposeAgentChat ReservationPurpose = "agent_chat"
 	PurposeIndexJob  ReservationPurpose = "index_job"
+
+	// KnowledgeReservationPrefix identifies budget holds created for knowledge Q&A runs.
+	KnowledgeReservationPrefix = "kr_"
 )
 
 // ReservationState defines the lifecycle state of a budget reservation.
