@@ -7,6 +7,7 @@ import {RuntimeModule} from './runtime/runtime.module.js';
 import {HealthController} from './transport/http/health.controller.js';
 import {KnowledgeRunsController} from './transport/http/knowledge_runs.controller.js';
 import {MemoryController} from './transport/http/memory.controller.js';
+import {MultiAgentController} from './transport/http/multi_agent.controller.js';
 import {RunsController} from './transport/http/runs.controller.js';
 import {ServiceTokenGuard} from './transport/http/service_token.guard.js';
 
@@ -23,6 +24,7 @@ import {ServiceTokenGuard} from './transport/http/service_token.guard.js';
     RunsController,
     KnowledgeRunsController,
     MemoryController,
+    MultiAgentController,
   ],
   providers: [ServiceTokenGuard],
 })

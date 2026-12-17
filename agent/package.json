@@ -16,6 +16,7 @@
     "lint": "eslint .",
     "format:check": "prettier --check src tests '*.json' '*.mjs'",
     "test": "pnpm build && node --test tests/*.test.ts",
+    "test:evals": "pnpm build && node --test tests/evals/*.test.ts",
     "test:kafka": "pnpm build && node --test tests/integration/kafka.test.ts"
   },
   "dependencies": {

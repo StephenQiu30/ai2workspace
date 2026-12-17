@@ -1124,4 +1124,58 @@ CREATE TABLE IF NOT EXISTS agent_run_skill_pins (
     pinned_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (run_id, skill_id)
 );
+
+-- Multi-agent DAG orchestration tables supporting fan-out, join, retries, and HITL pauses (026).
+CREATE TABLE IF NOT EXISTS agent_workflow_runs (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    workspace_id text NOT NULL CHECK (length(btrim(workspace_id)) BETWEEN 1 AND 128),
+    user_id varchar(64) NOT NULL CHECK (length(btrim(user_id)) BETWEEN 1 AND 64),
+    request_key text NOT NULL CHECK (length(btrim(request_key)) BETWEEN 1 AND 128),
+    mode text NOT NULL CHECK (mode IN ('single','delegated','research_verify')),
+    prompt text NOT NULL CHECK (length(btrim(prompt)) BETWEEN 1 AND 8192),
+    max_depth smallint NOT NULL DEFAULT 1 CHECK (max_depth BETWEEN 0 AND 3),
+    max_total_turns integer NOT NULL DEFAULT 16 CHECK (max_total_turns BETWEEN 1 AND 100),
+    budget_cents integer NOT NULL DEFAULT 0 CHECK (budget_cents >= 0),
+    status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','running','waiting_approval','succeeded','failed','cancelled')),
+    cancel_requested boolean NOT NULL DEFAULT false,
+    result_summary text NOT NULL DEFAULT '',
+    failure_reason text NOT NULL DEFAULT '',
+    created_at timestamptz NOT NULL DEFAULT now(),
+    finished_at timestamptz,
+    UNIQUE (workspace_id, user_id, request_key)
+);
+
+CREATE TABLE IF NOT EXISTS agent_workflow_steps (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    run_id uuid NOT NULL REFERENCES agent_workflow_runs(id) ON DELETE CASCADE,
+    parent_step_id uuid REFERENCES agent_workflow_steps(id) ON DELETE CASCADE,
+    depends_on uuid[] NOT NULL DEFAULT ARRAY[]::uuid[],
+    role_id text NOT NULL CHECK (role_id IN ('coordinator','researcher','verifier','approval')),
+    depth smallint NOT NULL DEFAULT 0 CHECK (depth >= 0),
+    task text NOT NULL CHECK (length(btrim(task)) BETWEEN 1 AND 4096),
+    required boolean NOT NULL DEFAULT true,
+    status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','running','waiting_approval','succeeded','failed','cancelled')),
+    attempt_count integer NOT NULL DEFAULT 0 CHECK (attempt_count >= 0),
+    result jsonb NOT NULL DEFAULT '{}',
+    failure_reason text NOT NULL DEFAULT '',
+    created_at timestamptz NOT NULL DEFAULT now(),
+    finished_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS agent_workflow_steps_run_idx
+    ON agent_workflow_steps(run_id, status, created_at);
+
+CREATE TABLE IF NOT EXISTS agent_workflow_step_attempts (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    step_id uuid NOT NULL REFERENCES agent_workflow_steps(id) ON DELETE CASCADE,
+    ordinal integer NOT NULL CHECK (ordinal > 0),
+    claim_token uuid NOT NULL DEFAULT gen_random_uuid(),
+    lease_until timestamptz NOT NULL,
+    status text NOT NULL DEFAULT 'running' CHECK (status IN ('running','succeeded','failed','execution_unknown','cancelled')),
+    used_turns integer NOT NULL DEFAULT 0 CHECK (used_turns >= 0),
+    tool_calls integer NOT NULL DEFAULT 0 CHECK (tool_calls >= 0),
+    cost_cents integer NOT NULL DEFAULT 0 CHECK (cost_cents >= 0),
+    started_at timestamptz NOT NULL DEFAULT now(),
+    finished_at timestamptz,
+    UNIQUE (step_id, ordinal)
+);
 COMMIT;

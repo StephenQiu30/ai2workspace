@@ -19,6 +19,12 @@ import {
 } from '../memory/context_manager.js';
 import {MemoryService} from '../memory/memory.service.js';
 import type {MemoryScopeContext, WorkingMemoryState} from '../memory/types.js';
+import {
+  runDelegatedCoordinator,
+  runResearchVerifyWorkflow,
+} from '../orchestration/multi_agent_workflow.js';
+import type {MultiAgentWorkflowResult} from '../orchestration/multi_agent_workflow.js';
+import type {DelegationLimits} from '../orchestration/delegation.js';
 import {routeIntent} from '../routing/intent_router.js';
 import type {IntentMode, RouteDecision} from '../routing/intent_router.js';
 import type {SkillPin} from '../skills/types.js';
@@ -44,6 +50,15 @@ export interface AgentRunRequest {
 export interface AgentServiceRunResult extends AgentRunResult {
   route: RouteDecision;
   pinnedSkills: SkillPin[];
+}
+
+export interface MultiAgentRunRequest {
+  mode: 'delegated' | 'research_verify';
+  prompt: string;
+  subQuestions?: string[];
+  requireVerification?: boolean;
+  limits?: DelegationLimits;
+  tools?: AgentTool[];
 }
 
 @Injectable()
@@ -220,6 +235,57 @@ export class AgentService implements OnModuleDestroy {
       route,
       pinnedSkills: skillSession ? Array.from(skillSession.pins.values()) : [],
     };
+  }
+
+  async runMultiAgent(
+    request: MultiAgentRunRequest,
+    signal: AbortSignal,
+  ): Promise<MultiAgentWorkflowResult> {
+    if (!this.gateway) {
+      throw new ModelNotConfiguredError('模型网关未配置');
+    }
+    const timeoutMs = request.limits?.timeoutMs ?? this.config.timeoutMs;
+    const effectiveSignal = AbortSignal.any([
+      signal,
+      this.shutdown.signal,
+      AbortSignal.timeout(timeoutMs),
+    ]);
+    const runRegistry = new ToolRegistry();
+    for (const registered of this.capabilities.tools.listAll()) {
+      runRegistry.register(registered.tool, registered.policy);
+    }
+    for (const extraTool of request.tools ?? []) {
+      runRegistry.register(extraTool, {source: 'builtin', riskLevel: 'read'});
+    }
+    const {tools, policies} = runRegistry.resolveForRun();
+
+    if (request.mode === 'research_verify') {
+      return runResearchVerifyWorkflow(
+        this.gateway,
+        {
+          question: request.prompt,
+          ...(request.subQuestions ? {subQuestions: request.subQuestions} : {}),
+          ...(request.requireVerification !== undefined
+            ? {requireVerification: request.requireVerification}
+            : {}),
+          tools,
+          policies,
+          ...(request.limits ? {limits: request.limits} : {}),
+        },
+        effectiveSignal,
+      );
+    }
+
+    return runDelegatedCoordinator(
+      this.gateway,
+      {
+        prompt: request.prompt,
+        tools,
+        policies,
+        ...(request.limits ? {limits: request.limits} : {}),
+      },
+      effectiveSignal,
+    );
   }
 
   onModuleDestroy(): void {
