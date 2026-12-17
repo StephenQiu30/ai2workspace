@@ -1,10 +1,10 @@
 import type {NestFastifyApplication} from '@nestjs/platform-fastify';
 import {Test} from '@nestjs/testing';
 import {AppModule} from '#agent/app.module';
-import {agentConfig, loadConfig} from '#agent/infra/config';
-import type {AgentConfig} from '#agent/infra/config';
-import {KafkaProbe} from '#agent/infra/kafka';
-import {createHttpAdapter} from '#agent/transport/http/adapter';
+import {createHttpAdapter} from '#agent/common/http/fastify_adapter';
+import {agentConfig, loadConfig} from '#agent/core/config/agent.config';
+import type {AgentConfig} from '#agent/core/config/agent.config';
+import {KafkaProbe} from '#agent/core/messaging/kafka.probe';
 
 export async function createTestApp(
   config: Partial<AgentConfig>,

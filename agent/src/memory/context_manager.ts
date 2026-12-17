@@ -1,7 +1,7 @@
 import type {AgentMessage} from '@earendil-works/pi-agent-core';
 import type {Message} from '@earendil-works/pi-ai';
 import {contentText} from '@earendil-works/pi-ai/utils/text';
-import type {SkillMetadata} from '../skills/types.ts';
+import type {SkillMetadata} from '../capabilities/skills/types.ts';
 import type {
   LongTermMemoryRecord,
   MemorySourceRef,

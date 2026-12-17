@@ -4,7 +4,7 @@ import type {
 } from '@earendil-works/pi-agent-core';
 import type {ThinkingLevel} from '@earendil-works/pi-ai';
 import {z} from 'zod';
-import type {SkillMetadata} from '../skills/types.ts';
+import type {SkillMetadata} from '../capabilities/skills/types.ts';
 
 export type IntentMode =
   'direct_chat' | 'grounded_qa' | 'tool_action' | 'deep_research' | 'clarify';

@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {test} from 'node:test';
 import {Admin, Producer} from '@platformatic/kafka';
-import {loadConfig} from '#agent/infra/config';
-import {KafkaProbe} from '#agent/infra/kafka';
-import {consumeSteps} from '#agent/transport/kafka/step_consumer';
+import {loadConfig} from '#agent/core/config/agent.config';
+import {KafkaProbe} from '#agent/core/messaging/kafka.probe';
+import {consumeSteps} from '#agent/tasks/step.consumer';
 
 test(
   'a restarted Kafka consumer resumes from the last durable step',

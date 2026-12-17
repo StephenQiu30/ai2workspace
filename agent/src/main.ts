@@ -1,9 +1,9 @@
 import {NestFactory} from '@nestjs/core';
 import type {NestFastifyApplication} from '@nestjs/platform-fastify';
 import {AppModule} from './app.module.js';
-import {agentConfig} from './infra/config.js';
-import type {AgentConfig} from './infra/config.js';
-import {createHttpAdapter} from './transport/http/adapter.js';
+import {createHttpAdapter} from './common/http/fastify_adapter.js';
+import {agentConfig} from './core/config/agent.config.js';
+import type {AgentConfig} from './core/config/agent.config.js';
 
 const app = await NestFactory.create<NestFastifyApplication>(
   AppModule,

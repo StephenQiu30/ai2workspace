@@ -6,8 +6,8 @@ import {
   createContextTransform,
   estimateTextTokens,
 } from '#agent/memory/context_manager';
-import {InMemoryMemoryStore} from '#agent/memory/in_memory_store';
-import {createMemoryTools} from '#agent/tools/memory_tools';
+import {createMemoryTools} from '#agent/memory/memory.tools';
+import {InMemoryMemoryStore} from '#agent/memory/stores/in_memory.store';
 import {createTestApp} from './create_test_app.ts';
 
 function sseResponse(events: unknown[]): Response {

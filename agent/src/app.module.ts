@@ -1,31 +1,27 @@
 import {Module} from '@nestjs/common';
 import {CapabilitiesModule} from './capabilities/capabilities.module.js';
-import {InfraModule} from './infra/infra.module.js';
+import {CommonModule} from './common/common.module.js';
+import {CoreModule} from './core/core.module.js';
+import {HealthModule} from './health/health.module.js';
+import {KnowledgeModule} from './knowledge/knowledge.module.js';
 import {MemoryModule} from './memory/memory.module.js';
-import {TasksModule} from './orchestration/tasks.module.js';
-import {RuntimeModule} from './runtime/runtime.module.js';
-import {HealthController} from './transport/http/health.controller.js';
-import {KnowledgeRunsController} from './transport/http/knowledge_runs.controller.js';
-import {MemoryController} from './transport/http/memory.controller.js';
-import {MultiAgentController} from './transport/http/multi_agent.controller.js';
-import {RunsController} from './transport/http/runs.controller.js';
-import {ServiceTokenGuard} from './transport/http/service_token.guard.js';
+import {MultiAgentModule} from './multi_agent/multi_agent.module.js';
+import {RoutingModule} from './routing/routing.module.js';
+import {RunsModule} from './runs/runs.module.js';
+import {TasksModule} from './tasks/tasks.module.js';
 
 @Module({
   imports: [
-    InfraModule,
+    CoreModule,
+    CommonModule,
+    HealthModule,
+    RoutingModule,
     MemoryModule,
     CapabilitiesModule,
-    RuntimeModule,
+    RunsModule,
+    KnowledgeModule,
+    MultiAgentModule,
     TasksModule,
   ],
-  controllers: [
-    HealthController,
-    RunsController,
-    KnowledgeRunsController,
-    MemoryController,
-    MultiAgentController,
-  ],
-  providers: [ServiceTokenGuard],
 })
 export class AppModule {}

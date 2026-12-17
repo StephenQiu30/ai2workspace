@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import type {AgentTool} from '@earendil-works/pi-agent-core';
-import type {ToolPolicy} from '#agent/capabilities/tool_registry';
-import {createModelGateway} from '#agent/gateway/model_gateway';
+import type {ToolPolicy} from '#agent/capabilities/tools/tool_registry';
+import {createModelGateway} from '#agent/core/llm/model_gateway';
 import {
   attenuateToolsForRole,
   DelegationLimitError,
   RootDelegationCoordinator,
-} from '#agent/orchestration/delegation';
+} from '#agent/multi_agent/delegation';
 import {
   runDelegatedCoordinator,
   runResearchVerifyWorkflow,
-} from '#agent/orchestration/multi_agent_workflow';
+} from '#agent/multi_agent/multi_agent.workflow';
 import {createTestApp} from './create_test_app.ts';
 
 function sseResponse(events: unknown[]): Response {

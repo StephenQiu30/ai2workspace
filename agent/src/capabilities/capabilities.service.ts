@@ -1,20 +1,22 @@
 import {Inject, Injectable, Logger} from '@nestjs/common';
 import type {OnModuleInit} from '@nestjs/common';
-import {agentConfig} from '../infra/config.js';
-import type {AgentConfig} from '../infra/config.js';
-import {loadRuntimeSkillsFromDirectory} from '../skills/skill_loader.js';
-import {InMemorySkillRegistry} from '../skills/skill_registry.js';
-import {McpClientManager} from './mcp_manager.js';
-import {ToolRegistry} from './tool_registry.js';
+import {agentConfig} from '../core/config/agent.config.js';
+import type {AgentConfig} from '../core/config/agent.config.js';
+import {McpClientManager} from './mcp/mcp_manager.js';
+import {loadRuntimeSkillsFromDirectory} from './skills/skill_loader.js';
+import {InMemorySkillRegistry} from './skills/skill_registry.js';
+import {ToolRegistry} from './tools/tool_registry.js';
 
 @Injectable()
 export class CapabilitiesService implements OnModuleInit {
   private readonly logger = new Logger(CapabilitiesService.name);
-  readonly skills = new InMemorySkillRegistry();
-  readonly tools = new ToolRegistry();
-  readonly mcp = new McpClientManager();
 
-  constructor(@Inject(agentConfig.KEY) private readonly config: AgentConfig) {}
+  constructor(
+    @Inject(agentConfig.KEY) private readonly config: AgentConfig,
+    readonly skills: InMemorySkillRegistry,
+    readonly tools: ToolRegistry,
+    readonly mcp: McpClientManager,
+  ) {}
 
   async onModuleInit(): Promise<void> {
     if (!this.config.skills) {

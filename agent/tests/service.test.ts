@@ -4,8 +4,8 @@ import {after, before, test} from 'node:test';
 import type {AgentTool} from '@earendil-works/pi-agent-core';
 import Fastify from 'fastify';
 import {z} from 'zod';
-import {runAgent} from '#agent/runtime/agent_loop';
-import {createModelGateway} from '#agent/gateway/model_gateway';
+import {runAgent} from '#agent/core/llm/agent_loop';
+import {createModelGateway} from '#agent/core/llm/model_gateway';
 import {createTestApp} from './create_test_app.ts';
 
 // The fixture speaks the provider's HTTP protocol. Both SDKs run normally.

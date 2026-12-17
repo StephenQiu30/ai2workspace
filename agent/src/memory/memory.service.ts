@@ -1,11 +1,7 @@
 import {Inject, Injectable} from '@nestjs/common';
-import {agentConfig} from '../infra/config.js';
-import type {AgentConfig} from '../infra/config.js';
+import type {SkillMetadata} from '../capabilities/skills/types.js';
 import {assembleContext, compactShortTermTurns} from './context_manager.js';
 import type {AssembledContext} from './context_manager.js';
-import {GoMemoryStore} from './go_memory_store.js';
-import {InMemoryMemoryStore} from './in_memory_store.js';
-import type {SkillMetadata} from '../skills/types.js';
 import type {
   LongTermMemoryRecord,
   MemoryScopeContext,
@@ -18,6 +14,7 @@ import type {
   WorkingMemoryState,
 } from './types.js';
 
+export const MEMORY_STORE = Symbol('MEMORY_STORE');
 const checkpointTurnThreshold = 12;
 
 export interface PreparedMemoryContext extends AssembledContext {
@@ -27,18 +24,7 @@ export interface PreparedMemoryContext extends AssembledContext {
 
 @Injectable()
 export class MemoryService {
-  private readonly store: MemoryStorePort;
-
-  constructor(@Inject(agentConfig.KEY) config: AgentConfig) {
-    if (config.memoryBackend) {
-      this.store = new GoMemoryStore(
-        config.memoryBackend.origin,
-        config.memoryBackend.token,
-      );
-    } else {
-      this.store = new InMemoryMemoryStore();
-    }
-  }
+  constructor(@Inject(MEMORY_STORE) private readonly store: MemoryStorePort) {}
 
   getStore(): MemoryStorePort {
     return this.store;

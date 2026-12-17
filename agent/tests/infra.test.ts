@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {loadConfig} from '#agent/infra/config';
-import {stepDispatch} from '#agent/orchestration/step';
+import {loadConfig} from '#agent/core/config/agent.config';
+import {stepDispatch} from '#agent/tasks/step.schema';
 import {createTestApp} from './create_test_app.ts';
 
 test('broker configuration is optional and validates every address', () => {

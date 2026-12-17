@@ -8,23 +8,23 @@ import {
   computeMcpToolSchemaHash,
   formatMcpToolName,
   McpClientManager,
-} from '#agent/capabilities/mcp_manager';
-import type {McpTransport} from '#agent/capabilities/mcp_manager';
+} from '#agent/capabilities/mcp/mcp_manager';
+import type {McpTransport} from '#agent/capabilities/mcp/mcp_manager';
+import {createSkillTools} from '#agent/capabilities/skills/skill.tools';
+import {loadRuntimeSkillsFromDirectory} from '#agent/capabilities/skills/skill_loader';
+import {InMemorySkillRegistry} from '#agent/capabilities/skills/skill_registry';
 import {
   computeArgsDigest,
   createToolPolicyGuard,
   ToolRegistry,
-} from '#agent/capabilities/tool_registry';
-import {createModelGateway} from '#agent/gateway/model_gateway';
+} from '#agent/capabilities/tools/tool_registry';
+import {runAgentDetailed} from '#agent/core/llm/agent_loop';
+import {createModelGateway} from '#agent/core/llm/model_gateway';
 import type {WorkingMemoryState} from '#agent/memory/types';
 import {
   createInLoopEscalation,
   routeIntent,
 } from '#agent/routing/intent_router';
-import {runAgentDetailed} from '#agent/runtime/agent_loop';
-import {loadRuntimeSkillsFromDirectory} from '#agent/skills/skill_loader';
-import {InMemorySkillRegistry} from '#agent/skills/skill_registry';
-import {createSkillTools} from '#agent/tools/skill_tools';
 
 function sseResponse(events: unknown[]): Response {
   const body = events

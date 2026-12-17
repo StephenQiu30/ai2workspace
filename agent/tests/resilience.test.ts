@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import type {AgentTool} from '@earendil-works/pi-agent-core';
 import Fastify from 'fastify';
-import {createModelGateway} from '#agent/gateway/model_gateway';
-import type {ModelAttemptRecord} from '#agent/gateway/model_gateway';
-import {loadConfig} from '#agent/infra/config';
-import {TaskApiError} from '#agent/integrations/task_api';
-import type {StepReceipt} from '#agent/integrations/task_api';
-import {processDispatchedStep} from '#agent/orchestration/step_worker';
-import {AgentMaxTurnsError, runAgentDetailed} from '#agent/runtime/agent_loop';
-import {parseStepMessage} from '#agent/transport/kafka/step_consumer';
+import {loadConfig} from '#agent/core/config/agent.config';
+import {AgentMaxTurnsError, runAgentDetailed} from '#agent/core/llm/agent_loop';
+import {createModelGateway} from '#agent/core/llm/model_gateway';
+import type {ModelAttemptRecord} from '#agent/core/llm/model_gateway';
+import {parseStepMessage} from '#agent/tasks/step.consumer';
+import {processDispatchedStep} from '#agent/tasks/step.worker';
+import {TaskApiError} from '#agent/tasks/task_api.client';
+import type {StepReceipt} from '#agent/tasks/task_api.client';
 import {createTestApp} from './create_test_app.ts';
 
 function sseResponse(events: unknown[]): Response {

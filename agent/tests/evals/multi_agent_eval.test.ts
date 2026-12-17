@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import type {AgentTool} from '@earendil-works/pi-agent-core';
-import {createModelGateway} from '#agent/gateway/model_gateway';
-import {InMemoryMemoryStore} from '#agent/memory/in_memory_store';
-import {runResearchVerifyWorkflow} from '#agent/orchestration/multi_agent_workflow';
-import {runAgentDetailed} from '#agent/runtime/agent_loop';
+import {runAgentDetailed} from '#agent/core/llm/agent_loop';
+import {createModelGateway} from '#agent/core/llm/model_gateway';
+import {InMemoryMemoryStore} from '#agent/memory/stores/in_memory.store';
+import {runResearchVerifyWorkflow} from '#agent/multi_agent/multi_agent.workflow';
 
 interface FixtureDocument {
   id: string;
