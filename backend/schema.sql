@@ -1025,4 +1025,59 @@ CREATE TABLE IF NOT EXISTS agent_task_outbox (
     published_at timestamptz
 );
 CREATE INDEX IF NOT EXISTS agent_task_outbox_pending ON agent_task_outbox(created_at,id) WHERE published_at IS NULL;
+
+-- Agent short-term episodic turns, rolling compaction checkpoints, and scoped long-term semantic memories.
+CREATE TABLE IF NOT EXISTS agent_memories (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    workspace_id text NOT NULL CHECK (length(btrim(workspace_id)) BETWEEN 1 AND 128),
+    user_id varchar(64) NOT NULL CHECK (length(btrim(user_id)) BETWEEN 1 AND 64),
+    scope text NOT NULL CHECK (scope IN ('user','workspace')),
+    kind text NOT NULL CHECK (kind IN ('preference','fact','decision','constraint')),
+    summary text NOT NULL CHECK (length(btrim(summary)) BETWEEN 1 AND 2000),
+    tags text[] NOT NULL DEFAULT ARRAY[]::text[],
+    source_run_id text NOT NULL DEFAULT '',
+    source_refs jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(source_refs) = 'array'),
+    importance smallint NOT NULL DEFAULT 3 CHECK (importance BETWEEN 1 AND 5),
+    status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','superseded','revoked','deleted')),
+    expires_at timestamptz,
+    last_recalled_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS agent_memories_workspace_user_idx
+    ON agent_memories(workspace_id, user_id, status, updated_at DESC);
+CREATE INDEX IF NOT EXISTS agent_memories_workspace_scope_idx
+    ON agent_memories(workspace_id, scope, status, importance DESC, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS agent_session_checkpoints (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    session_id text NOT NULL CHECK (length(btrim(session_id)) BETWEEN 1 AND 128),
+    workspace_id text NOT NULL CHECK (length(btrim(workspace_id)) BETWEEN 1 AND 128),
+    user_id varchar(64) NOT NULL CHECK (length(btrim(user_id)) BETWEEN 1 AND 64),
+    sequence integer NOT NULL CHECK (sequence > 0),
+    summary text NOT NULL CHECK (length(btrim(summary)) BETWEEN 1 AND 8000),
+    active_skills text[] NOT NULL DEFAULT ARRAY[]::text[],
+    evidence_refs jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(evidence_refs) = 'array'),
+    covered_messages integer NOT NULL DEFAULT 0 CHECK (covered_messages >= 0),
+    token_estimate integer NOT NULL DEFAULT 0 CHECK (token_estimate >= 0),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (session_id, sequence)
+);
+CREATE INDEX IF NOT EXISTS agent_session_checkpoints_lookup_idx
+    ON agent_session_checkpoints(workspace_id, user_id, session_id, sequence DESC);
+
+CREATE TABLE IF NOT EXISTS agent_short_term_turns (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    session_id text NOT NULL CHECK (length(btrim(session_id)) BETWEEN 1 AND 128),
+    workspace_id text NOT NULL CHECK (length(btrim(workspace_id)) BETWEEN 1 AND 128),
+    user_id varchar(64) NOT NULL CHECK (length(btrim(user_id)) BETWEEN 1 AND 64),
+    turn_index integer NOT NULL CHECK (turn_index > 0),
+    role text NOT NULL CHECK (role IN ('user','assistant')),
+    content text NOT NULL CHECK (length(content) <= 16384),
+    source_refs jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(source_refs) = 'array'),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (session_id, turn_index)
+);
+CREATE INDEX IF NOT EXISTS agent_short_term_turns_lookup_idx
+    ON agent_short_term_turns(workspace_id, user_id, session_id, turn_index DESC);
 COMMIT;

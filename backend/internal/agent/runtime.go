@@ -5,7 +5,10 @@ import (
 	"net/http"
 	"sync"
 
+	memoryhttp "github.com/StephenQiu30/ai2workspace/backend/internal/agent/adapter/http/memory"
+	memorypg "github.com/StephenQiu30/ai2workspace/backend/internal/agent/adapter/postgres/memory"
 	knowledgeapp "github.com/StephenQiu30/ai2workspace/backend/internal/agent/application/knowledge"
+	memoryapp "github.com/StephenQiu30/ai2workspace/backend/internal/agent/application/memory"
 	"github.com/StephenQiu30/ai2workspace/backend/internal/creation"
 	"github.com/StephenQiu30/ai2workspace/backend/internal/identity"
 	"github.com/gin-gonic/gin"
@@ -48,6 +51,11 @@ func Mount(router *gin.Engine, deps RuntimeDeps) {
 	knowledgeRunner.RegisterRoutes(router)
 	questions := NewKnowledgeQuestions(deps.Pool, agents, rag, knowledgeRunner, deps.ResolveSession, deps.Lifecycle, background)
 	questions.RegisterRoutes(router)
+
+	if deps.Config.AgentServiceToken != "" {
+		memService := memoryapp.NewService(memorypg.NewStore(deps.Pool))
+		memoryhttp.Register(router, memService, deps.Config.AgentServiceToken)
+	}
 
 	if deps.Tasks != nil {
 		deps.Tasks.RegisterRoutes(router)

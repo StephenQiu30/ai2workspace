@@ -11,6 +11,7 @@ import type {
   PrepareRequest,
   ToolExecutionMode,
 } from '@earendil-works/pi-agent-core';
+import type {Message} from '@earendil-works/pi-ai';
 import {contentText} from '@earendil-works/pi-ai/utils/text';
 import {assistantRole} from '../agents/assistant.ts';
 import type {ModelGateway} from '../gateway/model_gateway.ts';
@@ -44,6 +45,7 @@ export interface RunOptions {
   toolExecution?: ToolExecutionMode;
   maxTurns?: number;
   systemPrompt?: string;
+  initialMessages?: Message[];
   sessionId?: string;
   doomLoopLimit?: number;
   maxToolOutputChars?: number;
@@ -100,6 +102,7 @@ export async function runAgentDetailed(
     toolExecution = 'parallel',
     maxTurns = assistantRole.maxTurns,
     systemPrompt = assistantRole.systemPrompt,
+    initialMessages = [],
     sessionId,
     doomLoopLimit = defaultDoomLoopLimit,
     maxToolOutputChars = defaultMaxToolOutputChars,
@@ -126,6 +129,7 @@ export async function runAgentDetailed(
       systemPrompt,
       model: gateway.model,
       tools,
+      ...(initialMessages.length > 0 ? {messages: initialMessages} : {}),
     },
     streamFn: gateway.streamFn,
     toolExecution,

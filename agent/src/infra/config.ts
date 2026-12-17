@@ -68,6 +68,19 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
         }
       : undefined;
 
+  const memoryPersistence = z
+    .enum(['memory', 'go'])
+    .parse(env.AGENT_MEMORY_PERSISTENCE?.trim() || 'memory');
+  const memoryBackend =
+    memoryPersistence === 'go' && token && env.AGENT_BACKEND_URL?.trim()
+      ? {
+          origin: new URL(
+            z.url({protocol: /^https?$/}).parse(env.AGENT_BACKEND_URL.trim()),
+          ),
+          token,
+        }
+      : undefined;
+
   return {
     host: env.AGENT_HOST ?? '127.0.0.1',
     port: port.parse(env.AGENT_PORT ?? 3124),
@@ -86,6 +99,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     gateway,
     brokers: bootstrapBrokers,
     tasks,
+    memoryBackend,
   };
 }
 

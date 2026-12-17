@@ -21,10 +21,33 @@ import {
 import {AgentMaxTurnsError} from '../../runtime/agent_loop.js';
 import {ServiceTokenGuard} from './service_token.guard.js';
 
+const sourceRefSchema = z.strictObject({
+  sourceId: z.string().trim().min(1).max(128),
+  versionId: z.string().trim().max(128),
+});
+
 const runRequest = z.strictObject({
   prompt: z.string().trim().min(1).max(4096),
   sessionId: z.string().trim().min(1).max(128).optional(),
+  workspaceId: z.string().trim().min(1).max(128).optional(),
+  userId: z.string().trim().min(1).max(64).optional(),
+  enableMemory: z.boolean().optional(),
+  revokedSourceRefs: z.array(sourceRefSchema).max(64).optional(),
 });
+
+function buildMemoryScope(input: z.infer<typeof runRequest>) {
+  if (!input.workspaceId || !input.userId) {
+    return undefined;
+  }
+  return {
+    workspaceId: input.workspaceId,
+    userId: input.userId,
+    ...(input.sessionId ? {sessionId: input.sessionId} : {}),
+    ...(input.revokedSourceRefs
+      ? {revokedSourceRefs: input.revokedSourceRefs}
+      : {}),
+  };
+}
 
 function formatSseEvent(event: string, data: unknown): string {
   return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -89,10 +112,15 @@ export class RunsController {
       disconnected.abort();
     }
     try {
+      const memoryScope = buildMemoryScope(input.data);
       const result = await this.agent.runDetailed(
         {
           prompt: input.data.prompt,
           ...(input.data.sessionId ? {sessionId: input.data.sessionId} : {}),
+          ...(memoryScope ? {memoryScope} : {}),
+          ...(input.data.enableMemory !== undefined
+            ? {enableMemory: input.data.enableMemory}
+            : {}),
         },
         disconnected.signal,
       );
@@ -142,10 +170,15 @@ export class RunsController {
     };
 
     try {
+      const memoryScope = buildMemoryScope(input.data);
       const result = await this.agent.runDetailed(
         {
           prompt: input.data.prompt,
           ...(input.data.sessionId ? {sessionId: input.data.sessionId} : {}),
+          ...(memoryScope ? {memoryScope} : {}),
+          ...(input.data.enableMemory !== undefined
+            ? {enableMemory: input.data.enableMemory}
+            : {}),
           onEvent: (event) => {
             const mapped = toPublicStreamEvent(event);
             if (mapped) {
