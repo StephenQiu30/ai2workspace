@@ -1,4 +1,5 @@
 import {addAbortSignal} from 'node:stream';
+import {Logger} from '@nestjs/common';
 import {Consumer} from '@platformatic/kafka';
 import {kafkaClientId} from '../../infra/kafka.ts';
 import {stepDispatch} from '../../orchestration/step.ts';
@@ -6,10 +7,36 @@ import type {StepDispatch} from '../../orchestration/step.ts';
 
 export const agentStepsTopic = 'ai2workspace.agent.steps';
 
+const logger = new Logger('StepConsumer');
+
 export interface StepSubscription {
   brokers: string[];
   groupId: string;
   topic?: string;
+}
+
+export interface ConsumeStepsOptions {
+  onInvalidMessage?: (reason: string) => void;
+}
+
+export function parseStepMessage(
+  rawValue: Buffer,
+  rawKey: Buffer | null | undefined,
+): {ok: true; step: StepDispatch} | {ok: false; reason: string} {
+  let payload: unknown;
+  try {
+    payload = JSON.parse(rawValue.toString('utf8'));
+  } catch {
+    return {ok: false, reason: 'Kafka 步骤消息不是有效 JSON'};
+  }
+  const parsed = stepDispatch.safeParse(payload);
+  if (!parsed.success) {
+    return {ok: false, reason: 'Kafka 步骤消息不符合版本 1 契约'};
+  }
+  if (rawKey?.toString('utf8') !== parsed.data.runId) {
+    return {ok: false, reason: 'Kafka 分区键与运行 ID 不一致'};
+  }
+  return {ok: true, step: parsed.data};
 }
 
 /** The handler must resolve only after the step outcome has been durably recorded. */
@@ -17,6 +44,7 @@ export async function consumeSteps(
   subscription: StepSubscription,
   handle: (step: StepDispatch, signal: AbortSignal) => Promise<void>,
   signal: AbortSignal,
+  options: ConsumeStepsOptions = {},
 ): Promise<void> {
   signal.throwIfAborted();
   const consumer = new Consumer({
@@ -35,12 +63,19 @@ export async function consumeSteps(
     addAbortSignal(signal, stream);
     for await (const message of stream) {
       signal.throwIfAborted();
-      const payload: unknown = JSON.parse(message.value.toString('utf8'));
-      const step = stepDispatch.parse(payload);
-      if (message.key?.toString('utf8') !== step.runId) {
-        throw new Error('Kafka 分区键与运行 ID 不一致');
+      const parsed = parseStepMessage(message.value, message.key);
+      if (!parsed.ok) {
+        if (options.onInvalidMessage) {
+          options.onInvalidMessage(parsed.reason);
+        } else {
+          logger.warn(
+            `Skipping malformed step message at offset ${String(message.offset)}: ${parsed.reason}`,
+          );
+        }
+        await message.commit();
+        continue;
       }
-      await handle(step, signal);
+      await handle(parsed.step, signal);
       signal.throwIfAborted();
       await message.commit();
     }

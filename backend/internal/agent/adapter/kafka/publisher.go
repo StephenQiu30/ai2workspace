@@ -11,21 +11,39 @@ import (
 	"github.com/twmb/franz-go/pkg/kgo"
 )
 
+const (
+	basePollInterval = time.Second
+	maxRetryBackoff  = 30 * time.Second
+)
+
 type Outbox interface {
 	Pending(context.Context) ([]tasks.Dispatch, error)
 	MarkPublished(context.Context, string) error
 }
 
 func Publish(ctx context.Context, client *kgo.Client, topic string, outbox Outbox) {
-	ticker := time.NewTicker(time.Second)
-	defer ticker.Stop()
+	interval := basePollInterval
+	consecutiveFailures := 0
 	for ctx.Err() == nil {
-		if err := publishBatch(ctx, client, topic, outbox); err != nil && ctx.Err() == nil {
-			slog.Warn("Agent outbox publish failed", "error", err)
+		err := publishBatch(ctx, client, topic, outbox)
+		if err != nil && ctx.Err() == nil {
+			consecutiveFailures++
+			if consecutiveFailures == 1 || interval >= maxRetryBackoff {
+				slog.Warn("Agent outbox publish failed", "error", err, "retryIn", interval.String())
+			}
+			interval = min(interval*2, maxRetryBackoff)
+		} else {
+			if consecutiveFailures > 0 {
+				slog.Info("Agent outbox publish recovered")
+			}
+			consecutiveFailures = 0
+			interval = basePollInterval
 		}
+		timer := time.NewTimer(interval)
 		select {
 		case <-ctx.Done():
-		case <-ticker.C:
+			timer.Stop()
+		case <-timer.C:
 		}
 	}
 }

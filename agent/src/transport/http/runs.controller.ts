@@ -17,6 +17,7 @@ import {
   AgentService,
   ModelNotConfiguredError,
 } from '../../runtime/agent.service.js';
+import {AgentMaxTurnsError} from '../../runtime/agent_loop.js';
 import {ServiceTokenGuard} from './service_token.guard.js';
 
 const runRequest = z.strictObject({prompt: z.string().trim().min(1).max(4096)});
@@ -55,6 +56,9 @@ export class RunsController {
       }
       if (error instanceof DOMException && error.name === 'TimeoutError') {
         throw new GatewayTimeoutException({error: '智能体运行超时'});
+      }
+      if (error instanceof AgentMaxTurnsError) {
+        throw new BadGatewayException({error: error.message});
       }
       throw new BadGatewayException({error: '智能体未取得完整回复'});
     } finally {

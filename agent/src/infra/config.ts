@@ -1,6 +1,7 @@
 import {registerAs} from '@nestjs/config';
 import {z} from 'zod';
 import {assistantRole} from '../agents/assistant.ts';
+import type {GatewayConfig} from '../gateway/model_gateway.ts';
 
 const port = z.coerce.number().int().min(1).max(65535);
 const broker = z
@@ -20,8 +21,28 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     : undefined;
   const brokers = env.KAFKA_BROKERS?.trim();
 
+  const maxOutputTokens = env.AGENT_MAX_OUTPUT_TOKENS?.trim()
+    ? z.coerce
+        .number()
+        .int()
+        .positive()
+        .parse(env.AGENT_MAX_OUTPUT_TOKENS.trim())
+    : undefined;
+  const contextWindow = env.AGENT_CONTEXT_WINDOW?.trim()
+    ? z.coerce.number().int().positive().parse(env.AGENT_CONTEXT_WINDOW.trim())
+    : undefined;
+
   const token = env.AGENT_SERVICE_TOKEN?.trim();
-  const gateway = modelId && apiKey ? {modelId, apiKey, baseUrl} : undefined;
+  const gateway: GatewayConfig | undefined =
+    modelId && apiKey
+      ? {
+          modelId,
+          apiKey,
+          ...(baseUrl ? {baseUrl} : {}),
+          ...(maxOutputTokens ? {maxOutputTokens} : {}),
+          ...(contextWindow ? {contextWindow} : {}),
+        }
+      : undefined;
   const bootstrapBrokers = brokers
     ? z.array(broker).parse(brokers.split(','))
     : undefined;

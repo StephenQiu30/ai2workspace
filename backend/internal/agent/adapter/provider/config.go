@@ -15,6 +15,7 @@ type Endpoint struct {
 
 // Config holds runtime configuration options.
 type Config struct {
+	Disabled             bool
 	KnowledgeProvider    string
 	KnowledgeModel       string
 	MilvusURL            string
@@ -30,6 +31,15 @@ type Config struct {
 
 // LoadConfig loads configuration from environment variables with safe defaults.
 func LoadConfig() (*Config, error) {
+	disabled := false
+	if val := strings.TrimSpace(os.Getenv("AGENT_ENABLED")); val != "" {
+		enabled, err := strconv.ParseBool(val)
+		if err != nil {
+			return nil, fmt.Errorf("invalid AGENT_ENABLED: %q", val)
+		}
+		disabled = !enabled
+	}
+
 	allowSimulation := false
 	if val := strings.TrimSpace(os.Getenv("AI_ALLOW_LOCAL_SIMULATION")); val != "" {
 		b, err := strconv.ParseBool(val)
@@ -40,6 +50,7 @@ func LoadConfig() (*Config, error) {
 	}
 
 	return &Config{
+		Disabled:          disabled,
 		KnowledgeProvider: strings.TrimSpace(os.Getenv("AI_KNOWLEDGE_PROVIDER")),
 		KnowledgeModel:    strings.TrimSpace(os.Getenv("AI_KNOWLEDGE_MODEL")),
 		MilvusURL:         strings.TrimSpace(os.Getenv("MILVUS_URL")),

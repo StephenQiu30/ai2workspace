@@ -24,6 +24,9 @@ type TaskConfig struct {
 }
 
 func LoadTaskConfig() (*TaskConfig, error) {
+	if strings.EqualFold(strings.TrimSpace(os.Getenv("AGENT_ENABLED")), "false") {
+		return nil, nil
+	}
 	switch os.Getenv("AGENT_TASKS_ENABLED") {
 	case "", "false":
 		return nil, nil

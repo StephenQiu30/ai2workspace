@@ -67,11 +67,12 @@ services:
       VOLCENGINE_API_KEY: ${VOLCENGINE_API_KEY:-}
       VOLCENGINE_BASE_URL: ${VOLCENGINE_BASE_URL:-}
       AI_ALLOW_LOCAL_SIMULATION: ${AI_ALLOW_LOCAL_SIMULATION:-false}
+      AGENT_ENABLED: ${AGENT_ENABLED:-true}
       AGENT_TASKS_ENABLED: ${AGENT_TASKS_ENABLED:-false}
       AGENT_SERVICE_TOKEN: ${AGENT_SERVICE_TOKEN:-}
       AGENT_TASK_TOPIC: ${AGENT_TASK_TOPIC:-}
       AGENT_STEP_LEASE: ${AGENT_STEP_LEASE:-}
-      KAFKA_BROKERS: ${KAFKA_BROKERS:-kafka:9092}
+      KAFKA_BROKERS: ${KAFKA_BROKERS:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -115,19 +116,18 @@ services:
       dockerfile: agent/Dockerfile
     environment:
       AGENT_SERVICE_TOKEN: ${AGENT_SERVICE_TOKEN:-}
-      KAFKA_BROKERS: ${KAFKA_BROKERS:-kafka:9092}
+      KAFKA_BROKERS: ${KAFKA_BROKERS:-}
       AGENT_TASKS_ENABLED: ${AGENT_TASKS_ENABLED:-false}
       AGENT_TASK_TOPIC: ${AGENT_TASK_TOPIC:-}
       AGENT_TASK_GROUP: ${AGENT_TASK_GROUP:-}
       AGENT_BACKEND_URL: ${AGENT_BACKEND_URL:-http://backend:3123}
       AGENT_MAX_TURNS: ${AGENT_MAX_TURNS:-}
+      AGENT_MAX_OUTPUT_TOKENS: ${AGENT_MAX_OUTPUT_TOKENS:-}
+      AGENT_CONTEXT_WINDOW: ${AGENT_CONTEXT_WINDOW:-}
       AGENT_RUN_TIMEOUT_MS: ${AGENT_RUN_TIMEOUT_MS:-}
       AI_GATEWAY_API_KEY: ${AI_GATEWAY_API_KEY:-}
       AI_GATEWAY_MODEL: ${AI_GATEWAY_MODEL:-}
       AI_GATEWAY_BASE_URL: ${AI_GATEWAY_BASE_URL:-}
-    depends_on:
-      kafka:
-        condition: service_healthy
     ports:
       - "127.0.0.1:${AGENT_PORT:-3124}:3124"
     healthcheck:

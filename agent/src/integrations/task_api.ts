@@ -15,6 +15,16 @@ export type StepReceipt =
   | {status: 'succeeded'; result: string}
   | {status: 'failed'; failure: 'timeout' | 'model_failed'};
 
+export class TaskApiError extends Error {
+  constructor(
+    readonly statusCode: number,
+    readonly path: string,
+  ) {
+    super(`Go task API returned HTTP ${statusCode} for ${path}`);
+    this.name = 'TaskApiError';
+  }
+}
+
 export class TaskApi {
   constructor(
     private readonly origin: URL,
@@ -58,7 +68,7 @@ export class TaskApi {
     });
     if (!response.ok) {
       await response.body?.cancel();
-      throw new Error('Go task API returned HTTP ' + response.status);
+      throw new TaskApiError(response.status, path);
     }
     return response;
   }

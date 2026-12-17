@@ -50,9 +50,12 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("load agent configuration: %w", err)
 	}
-	taskCfg, err := agent.LoadTaskConfig()
-	if err != nil {
-		return fmt.Errorf("load Agent task configuration: %w", err)
+	var taskCfg *agent.TaskConfig
+	if !agentCfg.Disabled {
+		taskCfg, err = agent.LoadTaskConfig()
+		if err != nil {
+			return fmt.Errorf("load Agent task configuration: %w", err)
+		}
 	}
 	assetStorage, err := creation.LoadAssetStorage()
 	if err != nil {
