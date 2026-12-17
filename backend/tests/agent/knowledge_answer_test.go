@@ -14,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/StephenQiu30/ai2workspace/backend/internal/agent/adapter/pi"
 	pg "github.com/StephenQiu30/ai2workspace/backend/internal/agent/adapter/postgres/agent"
 	ug "github.com/StephenQiu30/ai2workspace/backend/internal/agent/adapter/postgres/usage"
 	provider "github.com/StephenQiu30/ai2workspace/backend/internal/agent/adapter/provider"
@@ -111,7 +110,7 @@ func questionSetup(t *testing.T, f *ragFixture) (*app.Questions, *usage.Service,
 	if _, err := budget.UpdateConfig(t.Context(), ud.BudgetConfigUpdate{UserPerMinute: &rate, UserDailyQuestions: &day, UserDailyCents: &day}); err != nil {
 		t.Fatal(err)
 	}
-	return app.NewQuestions(t.Context(), pg.NewQuestions(f.pool), f.rag, pi.NewRunner(""), model, budget, "deepseek", "deepseek-chat"), budget, m
+	return app.NewQuestions(t.Context(), pg.NewQuestions(f.pool), f.rag, newTestKnowledgeRunner(t), model, budget, "deepseek", "deepseek-chat"), budget, m
 }
 func awaitQuestion(t *testing.T, q *app.Questions, s k.ProductionScope, id string) app.QuestionView {
 	t.Helper()
@@ -420,7 +419,7 @@ func TestKnowledgeAnswerRecheckBeforeProvider(t *testing.T) {
 	defer server.Close()
 	client := provider.NewClientWithOptions(provider.ClientOptions{Endpoints: map[string]provider.Endpoint{"deepseek": {BaseURL: server.URL, APIKey: "isolated"}}})
 	evidence := &withdrawAfterRead{ProductionRAG: f.rag, withdraw: func() { f.grant("character", "character-1", "production", false) }}
-	q := app.NewQuestions(t.Context(), pg.NewQuestions(f.pool), evidence, pi.NewRunner(""), client, usage.NewService(), "deepseek", "deepseek-chat")
+	q := app.NewQuestions(t.Context(), pg.NewQuestions(f.pool), evidence, newTestKnowledgeRunner(t), client, usage.NewService(), "deepseek", "deepseek-chat")
 	r, err := ask(t.Context(), q, f.scope, "race", "阿澜", "")
 	if err != nil {
 		t.Fatal(err)
@@ -442,7 +441,7 @@ func TestKnowledgeSimulationHasNoProviderCharge(t *testing.T) {
 	client := provider.NewClientWithOptions(provider.ClientOptions{AllowLocalSimulation: true})
 	budget := usage.NewServiceWithStore(ug.NewStore(f.pool))
 	store := pg.NewQuestions(f.pool)
-	q := app.NewQuestions(t.Context(), store, f.rag, pi.NewRunner(""), client, budget, "openai", "gpt-4o-mini")
+	q := app.NewQuestions(t.Context(), store, f.rag, newTestKnowledgeRunner(t), client, budget, "openai", "gpt-4o-mini")
 	r, err := ask(t.Context(), q, f.scope, "simulated", "阿澜", "")
 	if err != nil {
 		t.Fatal(err)

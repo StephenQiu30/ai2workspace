@@ -18,9 +18,10 @@ import (
 )
 
 var (
-	ErrQuestionConflict = errors.New("请求键已用于其他问题")
-	ErrQuestionMissing  = errors.New("问答记录不存在")
-	ErrQuestionInvalid  = errors.New("问题或请求键无效")
+	ErrQuestionConflict        = errors.New("请求键已用于其他问题")
+	ErrQuestionMissing         = errors.New("问答记录不存在")
+	ErrQuestionInvalid         = errors.New("问题或请求键无效")
+	ErrAgentServiceUnavailable = errors.New("独立智能体服务未启用或不可用")
 )
 
 type QuestionRequest struct {

@@ -44,7 +44,9 @@ func Mount(router *gin.Engine, deps RuntimeDeps) {
 	agents.RegisterRoutes(router)
 	RegisterKnowledgeRoutes(router, rag, deps.ResolveSession)
 
-	questions := NewKnowledgeQuestions(deps.Pool, agents, rag, deps.ResolveSession, deps.Lifecycle, background)
+	knowledgeRunner := newRemoteKnowledgeRunner(deps.Config)
+	knowledgeRunner.RegisterRoutes(router)
+	questions := NewKnowledgeQuestions(deps.Pool, agents, rag, knowledgeRunner, deps.ResolveSession, deps.Lifecycle, background)
 	questions.RegisterRoutes(router)
 
 	if deps.Tasks != nil {

@@ -16,6 +16,9 @@ type Endpoint struct {
 // Config holds runtime configuration options.
 type Config struct {
 	Disabled             bool
+	AgentServiceURL      string
+	AgentServiceToken    string
+	AgentCallbackURL     string
 	KnowledgeProvider    string
 	KnowledgeModel       string
 	MilvusURL            string
@@ -51,6 +54,9 @@ func LoadConfig() (*Config, error) {
 
 	return &Config{
 		Disabled:          disabled,
+		AgentServiceURL:   strings.TrimRight(strings.TrimSpace(os.Getenv("AGENT_SERVICE_URL")), "/"),
+		AgentServiceToken: strings.TrimSpace(os.Getenv("AGENT_SERVICE_TOKEN")),
+		AgentCallbackURL:  strings.TrimRight(envOrDefault("AGENT_CALLBACK_URL", "http://127.0.0.1:3123"), "/"),
 		KnowledgeProvider: strings.TrimSpace(os.Getenv("AI_KNOWLEDGE_PROVIDER")),
 		KnowledgeModel:    strings.TrimSpace(os.Getenv("AI_KNOWLEDGE_MODEL")),
 		MilvusURL:         strings.TrimSpace(os.Getenv("MILVUS_URL")),

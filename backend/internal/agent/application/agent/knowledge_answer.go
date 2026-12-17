@@ -117,6 +117,9 @@ func (q *Questions) run(ctx context.Context, scope k.ProductionScope, row Stored
 	case errors.Is(err, errInvalidAnswer):
 		state = "invalid_answer"
 		stage = "verification"
+	case errors.Is(err, ErrAgentServiceUnavailable):
+		state = "agent_unavailable"
+		stage = "runtime"
 	case errors.Is(err, model.ErrProviderNotConfigured):
 		state = "model_unavailable"
 		stage = "configuration"

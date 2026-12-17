@@ -57,32 +57,72 @@ before(async () => {
     } else {
       assert.equal(messages.length, 2);
     }
-    return {
+    const baseChunk = {
       id: 'fixture-response',
       model: 'fixture-model',
       created: 1,
-      object: 'chat.completion',
-      choices: [
-        {
-          index: 0,
-          finish_reason: toolCall ? 'tool_calls' : 'stop',
-          message: toolCall
-            ? {
-                role: 'assistant',
-                content: null,
-                tool_calls: [
-                  {
-                    id: 'call-1',
-                    type: 'function',
-                    function: {name: 'lookup', arguments: '{"id":"one"}'},
-                  },
-                ],
-              }
-            : {role: 'assistant', content: 'reply ' + last.content},
-        },
-      ],
-      usage: {prompt_tokens: 10, completion_tokens: 5, total_tokens: 15},
+      object: 'chat.completion.chunk',
     };
+    const sseChunks = toolCall
+      ? [
+          {
+            ...baseChunk,
+            choices: [
+              {
+                index: 0,
+                delta: {
+                  role: 'assistant',
+                  tool_calls: [
+                    {
+                      index: 0,
+                      id: 'call-1',
+                      type: 'function',
+                      function: {name: 'lookup', arguments: '{"id":"one"}'},
+                    },
+                  ],
+                },
+                finish_reason: null,
+              },
+            ],
+          },
+          {
+            ...baseChunk,
+            choices: [{index: 0, delta: {}, finish_reason: 'tool_calls'}],
+            usage: {prompt_tokens: 10, completion_tokens: 5, total_tokens: 15},
+          },
+        ]
+      : [
+          {
+            ...baseChunk,
+            choices: [
+              {
+                index: 0,
+                delta: {role: 'assistant', content: 'reply '},
+                finish_reason: null,
+              },
+            ],
+          },
+          {
+            ...baseChunk,
+            choices: [
+              {
+                index: 0,
+                delta: {content: last.content ?? ''},
+                finish_reason: null,
+              },
+            ],
+          },
+          {
+            ...baseChunk,
+            choices: [{index: 0, delta: {}, finish_reason: 'stop'}],
+            usage: {prompt_tokens: 10, completion_tokens: 5, total_tokens: 15},
+          },
+        ];
+    reply.header('content-type', 'text/event-stream; charset=utf-8');
+    return (
+      sseChunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join('') +
+      'data: [DONE]\n\n'
+    );
   });
   baseUrl = (await upstream.listen({host: '127.0.0.1', port: 0})) + '/v1';
   service = await createTestApp({
@@ -186,12 +226,20 @@ test('default Vercel provider sends its model ID and upstream credential', async
       request.headers.get('authorization'),
       'Bearer fixture-gateway',
     );
-    return Response.json({
-      content: [{type: 'text', text: 'gateway fixture'}],
-      finishReason: {unified: 'stop', raw: 'stop'},
-      usage: {inputTokens: {total: 10}, outputTokens: {total: 2}},
-      warnings: [],
-    });
+    return new Response(
+      [
+        `data: ${JSON.stringify({type: 'text-start', id: 't1'})}\n\n`,
+        `data: ${JSON.stringify({type: 'text-delta', id: 't1', delta: 'gateway '})}\n\n`,
+        `data: ${JSON.stringify({type: 'text-delta', id: 't1', delta: 'fixture'})}\n\n`,
+        `data: ${JSON.stringify({type: 'text-end', id: 't1'})}\n\n`,
+        `data: ${JSON.stringify({
+          type: 'finish',
+          finishReason: {unified: 'stop', raw: 'stop'},
+          usage: {inputTokens: {total: 10}, outputTokens: {total: 2}},
+        })}\n\n`,
+      ].join(''),
+      {status: 200, headers: {'content-type': 'text/event-stream'}},
+    );
   };
   const transport = t.mock.method(globalThis, 'fetch', fixtureFetch);
   const gateway = createModelGateway({

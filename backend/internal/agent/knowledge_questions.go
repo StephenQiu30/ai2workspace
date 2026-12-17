@@ -6,16 +6,24 @@ import (
 	"sync"
 	"time"
 
+	"github.com/StephenQiu30/ai2workspace/backend/internal/agent/adapter/agentservice"
 	"github.com/StephenQiu30/ai2workspace/backend/internal/agent/adapter/http/production"
-	"github.com/StephenQiu30/ai2workspace/backend/internal/agent/adapter/pi"
 	agentpg "github.com/StephenQiu30/ai2workspace/backend/internal/agent/adapter/postgres/agent"
 	app "github.com/StephenQiu30/ai2workspace/backend/internal/agent/application/agent"
 	"github.com/StephenQiu30/ai2workspace/backend/internal/identity"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func NewKnowledgeQuestions(pool *pgxpool.Pool, m *Module, rag app.EvidenceAccess, resolve identity.SessionResolver, lifecycle context.Context, background *sync.WaitGroup) production.QuestionsHandler {
-	q := app.NewQuestions(lifecycle, agentpg.NewQuestions(pool), rag, pi.NewRunner(""), m.models, m.budget, m.questionProvider, m.questionModel)
+func NewKnowledgeQuestions(
+	pool *pgxpool.Pool,
+	m *Module,
+	rag app.EvidenceAccess,
+	runner app.KnowledgeRunner,
+	resolve identity.SessionResolver,
+	lifecycle context.Context,
+	background *sync.WaitGroup,
+) production.QuestionsHandler {
+	q := app.NewQuestions(lifecycle, agentpg.NewQuestions(pool), rag, runner, m.models, m.budget, m.questionProvider, m.questionModel)
 	if lifecycle != nil && pool != nil {
 		background.Go(func() {
 			defer q.Wait()
@@ -34,4 +42,8 @@ func NewKnowledgeQuestions(pool *pgxpool.Pool, m *Module, rag app.EvidenceAccess
 		})
 	}
 	return production.QuestionsHandler{Questions: q, Resolver: resolve}
+}
+
+func newRemoteKnowledgeRunner(cfg Config) *agentservice.Runner {
+	return agentservice.NewRunner(cfg.AgentServiceURL, cfg.AgentServiceToken, cfg.AgentCallbackURL)
 }
