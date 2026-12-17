@@ -1,6 +1,7 @@
 import type {AgentMessage} from '@earendil-works/pi-agent-core';
 import type {Message} from '@earendil-works/pi-ai';
 import {contentText} from '@earendil-works/pi-ai/utils/text';
+import type {SkillMetadata} from '../skills/types.ts';
 import type {
   LongTermMemoryRecord,
   MemorySourceRef,
@@ -74,6 +75,8 @@ export function estimateMessagesTokens(
 
 export interface ContextAssemblyInput {
   baseSystemPrompt: string;
+  skillCatalog?: readonly SkillMetadata[];
+  recommendedSkills?: readonly string[];
   workingMemory?: WorkingMemoryState;
   longTermMemories?: readonly LongTermMemoryRecord[];
   shortTerm?: ShortTermContext;
@@ -93,6 +96,18 @@ export interface AssembledContext {
  */
 export function assembleContext(input: ContextAssemblyInput): AssembledContext {
   const sections: string[] = [input.baseSystemPrompt.trim()];
+
+  const catalog = input.skillCatalog ?? [];
+  if (catalog.length > 0) {
+    const recommended = new Set(input.recommendedSkills ?? []);
+    const items = catalog.map((skill) => {
+      const hint = recommended.has(skill.id) ? ' [推荐]' : '';
+      return `- ${skill.id} (${skill.versionId})${hint}: ${skill.description}`;
+    });
+    sections.push(
+      `<available_skills_catalog>\n以下是当前角色获准使用的 Skill 摘要目录。需要某个技能的详细规范时请调用 load_skill(skillId) 按需加载，切勿臆测未加载内容：\n${items.join('\n')}\n</available_skills_catalog>`,
+    );
+  }
 
   const activeSkills = input.workingMemory?.activeSkills ?? [];
   if (activeSkills.length > 0) {

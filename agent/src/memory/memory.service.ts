@@ -5,6 +5,7 @@ import {assembleContext, compactShortTermTurns} from './context_manager.js';
 import type {AssembledContext} from './context_manager.js';
 import {GoMemoryStore} from './go_memory_store.js';
 import {InMemoryMemoryStore} from './in_memory_store.js';
+import type {SkillMetadata} from '../skills/types.js';
 import type {
   LongTermMemoryRecord,
   MemoryScopeContext,
@@ -96,7 +97,11 @@ export class MemoryService {
     baseSystemPrompt: string,
     scope: MemoryScopeContext,
     query: string,
-    workingMemory?: WorkingMemoryState,
+    options: {
+      workingMemory?: WorkingMemoryState;
+      skillCatalog?: readonly SkillMetadata[];
+      recommendedSkills?: readonly string[];
+    } = {},
     signal?: AbortSignal,
   ): Promise<PreparedMemoryContext> {
     const [longTermMemories, shortTerm] = await Promise.all([
@@ -127,7 +132,11 @@ export class MemoryService {
 
     const assembled = assembleContext({
       baseSystemPrompt,
-      ...(workingMemory ? {workingMemory} : {}),
+      ...(options.skillCatalog ? {skillCatalog: options.skillCatalog} : {}),
+      ...(options.recommendedSkills
+        ? {recommendedSkills: options.recommendedSkills}
+        : {}),
+      ...(options.workingMemory ? {workingMemory: options.workingMemory} : {}),
       longTermMemories,
       ...(shortTerm ? {shortTerm} : {}),
     });

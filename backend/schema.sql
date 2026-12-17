@@ -1080,4 +1080,48 @@ CREATE TABLE IF NOT EXISTS agent_short_term_turns (
 );
 CREATE INDEX IF NOT EXISTS agent_short_term_turns_lookup_idx
     ON agent_short_term_turns(workspace_id, user_id, session_id, turn_index DESC);
+
+-- Audited runtime Skill version snapshots synchronized from .agents/skills/ (D-11).
+CREATE TABLE IF NOT EXISTS agent_skills (
+    id text PRIMARY KEY CHECK (id ~ '^[a-z0-9][a-z0-9_-]{0,63}$'),
+    name text NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 128),
+    description text NOT NULL CHECK (length(btrim(description)) BETWEEN 1 AND 512),
+    enabled boolean NOT NULL DEFAULT false,
+    current_version_id uuid,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS agent_skill_versions (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    skill_id text NOT NULL REFERENCES agent_skills(id) ON DELETE CASCADE,
+    content_hash text NOT NULL CHECK (length(btrim(content_hash)) = 64),
+    runtime_tag text NOT NULL CHECK (runtime_tag = 'ai2workspace-agent'),
+    body text NOT NULL CHECK (length(body) <= 65536),
+    tags text[] NOT NULL DEFAULT ARRAY[]::text[],
+    recommended_tools text[] NOT NULL DEFAULT ARRAY[]::text[],
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (skill_id, content_hash)
+);
+
+CREATE TABLE IF NOT EXISTS agent_skill_files (
+    version_id uuid NOT NULL REFERENCES agent_skill_versions(id) ON DELETE CASCADE,
+    relative_path text NOT NULL CHECK (
+        length(btrim(relative_path)) BETWEEN 1 AND 256
+        AND relative_path NOT LIKE '/%'
+        AND relative_path NOT LIKE '%..%'
+    ),
+    content_hash text NOT NULL CHECK (length(btrim(content_hash)) = 64),
+    content text NOT NULL CHECK (length(content) <= 131072),
+    PRIMARY KEY (version_id, relative_path)
+);
+
+CREATE TABLE IF NOT EXISTS agent_run_skill_pins (
+    run_id text NOT NULL CHECK (length(btrim(run_id)) BETWEEN 1 AND 128),
+    skill_id text NOT NULL REFERENCES agent_skills(id) ON DELETE CASCADE,
+    version_id uuid NOT NULL REFERENCES agent_skill_versions(id) ON DELETE RESTRICT,
+    content_hash text NOT NULL CHECK (length(btrim(content_hash)) = 64),
+    pinned_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (run_id, skill_id)
+);
 COMMIT;

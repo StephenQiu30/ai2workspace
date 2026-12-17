@@ -81,6 +81,16 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
         }
       : undefined;
 
+  const skillsDir = env.AGENT_SKILLS_DIR?.trim();
+  const enabledSkillIds = (env.AGENT_ENABLED_SKILLS ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+  const skills =
+    skillsDir && enabledSkillIds.length > 0
+      ? {dir: skillsDir, enabledIds: enabledSkillIds}
+      : undefined;
+
   return {
     host: env.AGENT_HOST ?? '127.0.0.1',
     port: port.parse(env.AGENT_PORT ?? 3124),
@@ -100,6 +110,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     brokers: bootstrapBrokers,
     tasks,
     memoryBackend,
+    skills,
   };
 }
 
